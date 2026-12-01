@@ -32,20 +32,27 @@
 
         <article class="card">
             <span class="card__icon" aria-hidden="true">02</span>
+            <h2>Jadwal vaksinasi</h2>
+            <p>Tambahkan jadwal, atur kuota, dan periksa ketersediaan slot.</p>
+            <a class="button button--outline" href="{{ route('admin.jadwal.index') }}">Kelola jadwal</a>
+        </article>
+
+        <article class="card">
+            <span class="card__icon" aria-hidden="true">03</span>
             <h2>Verifikasi pendaftaran</h2>
             <p>Periksa detail peserta dan jadwal yang dipilih.</p>
             <a class="button button--outline" href="{{ route('admin.pendaftaran.index') }}">Buka pendaftaran</a>
         </article>
 
         <article class="card">
-            <span class="card__icon" aria-hidden="true">03</span>
+            <span class="card__icon" aria-hidden="true">04</span>
             <h2>Verifikasi pembayaran</h2>
             <p>Tinjau bukti dan catat keputusan pembayaran.</p>
             <a class="button button--outline" href="{{ route('admin.pembayaran.index') }}">Buka pembayaran</a>
         </article>
 
         <article class="card">
-            <span class="card__icon" aria-hidden="true">04</span>
+            <span class="card__icon" aria-hidden="true">05</span>
             <h2>Pengumuman</h2>
             <p>Bagikan informasi terbaru kepada peserta.</p>
             <a class="button button--outline" href="{{ route('admin.pengumuman.index') }}">Kelola pengumuman</a>

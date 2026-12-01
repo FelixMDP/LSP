@@ -54,8 +54,10 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 - Peserta yang akunnya telah disetujui memilih jadwal yang masih memiliki kuota.
 - Daftar jadwal dan daftar admin dibatasi sepuluh baris per halaman, dengan navigasi halaman dan dukungan geser horizontal untuk tabel berkolom lebar.
 - Jadwal baru dibuat otomatis setiap hari pukul 00.05 waktu Jakarta jika tanggal hari tersebut belum memiliki jadwal. Slot bergantian pukul 08.00–12.00 dan 09.00–13.00, masing-masing berkuota 50, termasuk akhir pekan.
+- Admin juga dapat memasukkan jadwal secara manual melalui menu **Jadwal** di dashboard admin dengan mengisi tanggal, jam mulai, jam selesai, dan kuota. Sistem menolak tanggal lampau, waktu selesai yang tidak lebih akhir dari waktu mulai, waktu yang sudah lewat untuk jadwal hari ini, dan slot dengan tanggal serta jam yang sama.
 - Perintah dapat dijalankan manual dengan `php artisan vaksinasi:generate-daily-schedule`. Jika jadwal hari ini sudah ada, perintah tidak membuat duplikat atau mengubah jadwal yang ada.
 - Jadwal lampau, kuota penuh, dan pendaftaran ganda ditolak oleh server.
+- Peserta hanya dapat memiliki satu pendaftaran aktif pada satu waktu. Pendaftaran aktif berstatus menunggu atau diterima; peserta dapat memilih jadwal lain setelah pendaftaran sebelumnya ditolak atau kedaluwarsa.
 - Pendaftaran baru berstatus `pending`. Pendaftaran tersebut menggunakan kuota sambil menunggu keputusan admin.
 - Admin dapat melihat data peserta dan jadwal, kemudian menerima atau menolak pendaftaran. Keputusan dan identitas verifikator disimpan.
 
@@ -83,7 +85,7 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 1. **Pengunjung melihat jadwal** — pengunjung dapat memeriksa kuota tanpa akun, tetapi tidak dapat melakukan pendaftaran.
 2. **Peserta mendaftar akun** — akun baru dibuat dengan status menunggu verifikasi.
 3. **Admin memverifikasi akun** — admin menerima atau menolak akun. Peserta yang diterima dapat masuk ke fitur peserta.
-4. **Peserta memilih jadwal** — sistem memeriksa tanggal, kuota, dan pendaftaran ganda, lalu menyimpan pendaftaran berstatus menunggu.
+4. **Peserta memilih jadwal** — sistem memeriksa tanggal, kuota, pendaftaran ganda, dan memastikan peserta belum memiliki pendaftaran aktif di jadwal lain, lalu menyimpan pendaftaran berstatus menunggu.
 5. **Admin memverifikasi pendaftaran** — admin menerima atau menolak pilihan jadwal dan sistem mencatat keputusan serta verifikator.
 6. **Peserta mengirim pembayaran** — setelah pendaftaran diterima, peserta membayar sesuai biaya yang ditetapkan dan mengunggah bukti.
 7. **Admin memverifikasi pembayaran** — pembayaran diterima atau ditolak. Jika ditolak, peserta dapat mengunggah ulang dalam satu jam.
@@ -92,11 +94,38 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 
 ## Peran komponen aplikasi
 
-- `routes/web.php` mendefinisikan URL publik, autentikasi, peserta, dan admin.
-- `app/Http/Controllers/` menjalankan proses pendaftaran, pembayaran, verifikasi, dan pengumuman.
-- `app/Models/` mewakili data akun, profil, jadwal, pendaftaran, pembayaran, serta relasinya.
-- Middleware `role` dan `akun.diterima` membatasi fitur berdasarkan peran dan status akun.
-- `database/migrations/` membangun struktur tabel dan indeks. Riwayat pendaftaran lama disimpan agar peserta dapat mendaftar kembali tanpa menghapus catatan sebelumnya.
+Bagian-bagian aplikasi bekerja sama. Ringkasnya: **route menerima alamat dan jenis request, middleware memeriksa akses, controller menjalankan proses, model berinteraksi dengan database, lalu view menampilkan hasilnya**.
+
+| Istilah | Lokasi/contoh di proyek | Kegunaan sederhana |
+| --- | --- | --- |
+| **Route (rute)** | `routes/web.php` | Daftar alamat dan tindakan aplikasi. Contohnya, route jadwal menghubungkan URL jadwal ke controller yang menampilkan jadwal. |
+| **Middleware** | `app/Http/Middleware/` | Pemeriksaan sebelum proses utama berjalan. Middleware `role` memastikan halaman admin hanya untuk admin; `akun.diterima` memastikan fitur peserta hanya dapat dipakai setelah akun disetujui. |
+| **Controller** | `app/Http/Controllers/` | Pengatur alur kerja untuk suatu permintaan: menerima input, memvalidasi, memanggil model, lalu memilih halaman atau mengarahkan pengguna. Contohnya, `PendaftaranVaksinasiController` menangani daftar jadwal dan permintaan peserta untuk mendaftar. |
+| **Model** | `app/Models/` | Gambaran data dan relasinya di program. Contohnya, `User`, `JadwalVaksinasi`, dan `PendaftaranVaksinasi` membantu membaca atau menyimpan data serta menghubungkan peserta dengan jadwalnya. |
+| **Migration** | `database/migrations/` | Cetak biru struktur database yang dapat diterapkan secara konsisten: membuat atau mengubah tabel, kolom, dan indeks. Migration bukan tempat menyimpan logika halaman atau data contoh. |
+| **Database** | SQLite atau MySQL yang dikonfigurasi | Tempat penyimpanan data sebenarnya, seperti akun, jadwal, pendaftaran, pembayaran, dan pengumuman. |
+| **Seeder** | `database/seeders/` | Pengisi data awal, misalnya akun admin pengembangan, jadwal contoh, atau berita edukasi. Jalankan bersama migration menggunakan `php artisan migrate --seed`. |
+| **Factory** | `database/factories/` | Pembuat data contoh secara cepat dan berulang, terutama untuk pengujian. Data factory membantu menguji banyak peserta tanpa membuat data satu per satu secara manual. |
+| **View (tampilan)** | `resources/views/` | Halaman HTML Blade yang dilihat pengguna. View menerima data dari controller dan menampilkan tabel, formulir, pesan validasi, serta tombol; proses penting tetap harus divalidasi di server. |
+| **CSS dan JavaScript** | `resources/css/` dan `resources/js/` | CSS mengatur tampilan dan responsivitas; JavaScript menambahkan interaksi di browser. Keduanya tidak menggantikan pemeriksaan keamanan dan validasi backend. |
+| **Config dan `.env`** | `config/` dan `.env` | Config berisi pengaturan aplikasi. `.env` menyimpan nilai khusus lingkungan, seperti koneksi database, biaya vaksinasi, dan API key; jangan masukkan `.env` atau rahasianya ke Git. |
+| **Artisan command dan scheduler** | `app/Console/Commands/` | Perintah backend yang dapat dijalankan manual atau otomatis sesuai jadwal. Contohnya membuat jadwal harian, mengambil berita, dan mengakhiri pendaftaran yang melewati tenggat pembayaran. |
+| **Storage** | `storage/` | Lokasi file yang dihasilkan atau diunggah aplikasi. Bukti pembayaran disimpan secara privat agar tidak dapat diakses bebas seperti gambar publik. |
+| **Test/pengujian** | `tests/Feature/` dan `tests/Unit/` | Pemeriksaan otomatis untuk memastikan alur dan aturan aplikasi bekerja, misalnya peserta tidak dapat mendaftar dua kali atau pengguna tanpa akses tidak dapat membuka halaman admin. |
+
+### Contoh alur: peserta memilih jadwal
+
+1. Peserta membuka halaman jadwal. **Route** mencocokkan URL dengan tindakan yang sesuai.
+2. **Middleware** memastikan pengguna sudah login, berperan sebagai peserta, dan akunnya telah disetujui.
+3. **Controller** menampilkan jadwal yang tersedia. Saat peserta mengirim formulir, controller memvalidasi input dan memeriksa aturan seperti kuota serta pendaftaran ganda.
+4. **Model** membaca jadwal dan menyimpan pendaftaran ke **database**. Bentuk tabel yang dipakai database sebelumnya ditentukan oleh **migration**.
+5. Controller mengembalikan **view** berisi hasil atau pesan yang sesuai untuk ditampilkan di browser.
+6. **Test** mengirim request contoh ke alur tersebut dan memeriksa hasilnya, termasuk kasus yang seharusnya ditolak.
+
+Dengan kata lain, migration menjelaskan **bentuk tempat penyimpanan**, model membantu program **menggunakan data**, controller mengatur **apa yang dilakukan**, route menentukan **permintaan masuk ke mana**, middleware memeriksa **siapa yang boleh melakukannya**, dan view menentukan **apa yang dilihat pengguna**.
+
+Komponen khusus pada aplikasi ini:
+
 - `config/vaksinasi.php` membaca nominal biaya dari `VAKSINASI_BIAYA`.
 - `app/Models/BeritaKesehatan.php` dan tabel `berita_kesehatan` menyimpan berita harian terverifikasi beserta atribusi Google Search.
 - `app/Console/Commands/FetchDailyHealthNews.php` mencari maksimal satu berita vaksinasi/imunisasi per hari menggunakan Gemini; berita hanya ditampilkan setelah validasi topik, tanggal, dan sumber.

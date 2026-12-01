@@ -1,6 +1,7 @@
 
 <?php
 
+use App\Http\Controllers\AdminJadwalVaksinasiController;
 use App\Http\Controllers\AdminPembayaranController;
 use App\Http\Controllers\AdminPengumumanController;
 use App\Http\Controllers\AdminVerifikasiAkunController;
@@ -98,6 +99,15 @@ Route::middleware(['auth', 'role:admin'])
 
             return view('admin.dashboard', compact('pengumuman'));
         })->name('dashboard');
+
+        Route::get('/jadwal', [
+            AdminJadwalVaksinasiController::class,
+            'index',
+        ])->name('jadwal.index');
+        Route::post('/jadwal', [
+            AdminJadwalVaksinasiController::class,
+            'store',
+        ])->name('jadwal.store');
 
         // ==================================
         // VERIFIKASI AKUN PESERTA

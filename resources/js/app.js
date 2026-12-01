@@ -51,6 +51,59 @@ if (navigationToggle instanceof HTMLButtonElement && siteNavigation instanceof H
     });
 }
 
+const sidebarToggle = document.querySelector('[data-sidebar-toggle]');
+const appSidebar = document.querySelector('[data-app-sidebar]');
+const sidebarBackdrop = document.querySelector('[data-sidebar-backdrop]');
+
+if (
+    sidebarToggle instanceof HTMLButtonElement
+    && appSidebar instanceof HTMLElement
+    && sidebarBackdrop instanceof HTMLButtonElement
+) {
+    const mobileSidebar = window.matchMedia('(max-width: 800px)');
+
+    const setSidebarOpen = (isOpen) => {
+        const shouldOpen = mobileSidebar.matches && isOpen;
+
+        appSidebar.classList.toggle('is-open', shouldOpen);
+        appSidebar.inert = mobileSidebar.matches && !shouldOpen;
+        sidebarBackdrop.hidden = !shouldOpen;
+        sidebarToggle.setAttribute('aria-expanded', String(shouldOpen));
+        sidebarToggle.setAttribute(
+            'aria-label',
+            shouldOpen ? 'Tutup menu navigasi' : 'Buka menu navigasi'
+        );
+        document.body.classList.toggle('sidebar-is-open', shouldOpen);
+    };
+
+    setSidebarOpen(false);
+
+    sidebarToggle.addEventListener('click', () => {
+        setSidebarOpen(sidebarToggle.getAttribute('aria-expanded') !== 'true');
+    });
+
+    sidebarBackdrop.addEventListener('click', () => {
+        setSidebarOpen(false);
+    });
+
+    appSidebar.addEventListener('click', (event) => {
+        if (event.target instanceof Element && event.target.closest('a, button')) {
+            setSidebarOpen(false);
+        }
+    });
+
+    document.addEventListener('keydown', (event) => {
+        if (event.key === 'Escape' && sidebarToggle.getAttribute('aria-expanded') === 'true') {
+            setSidebarOpen(false);
+            sidebarToggle.focus();
+        }
+    });
+
+    mobileSidebar.addEventListener('change', () => {
+        setSidebarOpen(false);
+    });
+}
+
 const dashboardGreeting = document.querySelector('[data-dashboard-greeting]');
 const dashboardDate = document.querySelector('[data-dashboard-date]');
 
