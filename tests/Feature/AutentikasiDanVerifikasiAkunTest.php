@@ -225,42 +225,22 @@ test('peserta dengan akun diterima dapat login ke dashboard', function () {
     $this->get(route('login.form'))
         ->assertOk()
         ->assertSee('Masuk ke akun')
-        ->assertSee('Masuk sebagai')
-        ->assertSee('Admin')
-        ->assertSee('Peserta')
+        ->assertSee('name="email"', false)
+        ->assertSee('name="password"', false)
+        ->assertDontSee('Masuk sebagai')
+        ->assertDontSee('name="login_as"', false)
         ->assertSee('data-history-back');
 
     $this->post(route('login'), [
         'email' => $pesertaDiterima->email,
         'password' => 'password',
-        'login_as' => 'peserta',
     ])
         ->assertRedirect(route('peserta.dashboard'));
 
     $this->assertAuthenticatedAs($pesertaDiterima);
 });
 
-test('login sebagai peserta menolak kredensial admin', function () {
-    $admin = User::factory()->create([
-        'email' => 'admin@example.test',
-        'password' => 'password',
-        'role' => 'admin',
-        'status_akun' => 'diterima',
-    ]);
-
-    $this->from(route('login.form'))
-        ->post(route('login'), [
-            'email' => $admin->email,
-            'password' => 'password',
-            'login_as' => 'peserta',
-        ])
-        ->assertRedirect(route('login.form'))
-        ->assertSessionHasErrors('email');
-
-    $this->assertGuest();
-});
-
-test('login admin pada portal admin diarahkan ke dashboard admin', function () {
+test('login admin menggunakan form umum dan role akun menentukan dashboard', function () {
     $admin = User::factory()->create([
         'email' => 'admin@example.test',
         'password' => 'password',
@@ -273,16 +253,17 @@ test('login admin pada portal admin diarahkan ke dashboard admin', function () {
 
     $this->get(route('login.form'))
         ->assertOk()
-        ->assertSee('Masuk sebagai')
-        ->assertSee('Admin')
-        ->assertSee('Peserta');
+        ->assertDontSee('Masuk sebagai')
+        ->assertDontSee('name="login_as"', false);
 
-    $this->post(route('login'), [
-        'email' => $admin->email,
-        'password' => 'password',
-        'login_as' => 'admin',
-    ])
+    $this->from(route('login.form'))
+        ->post(route('login'), [
+            'email' => $admin->email,
+            'password' => 'password',
+        ])
         ->assertRedirect(route('admin.dashboard'));
+
+    $this->assertAuthenticatedAs($admin);
 });
 
 test('peserta yang menunggu verifikasi diarahkan ke status akun saat login', function () {

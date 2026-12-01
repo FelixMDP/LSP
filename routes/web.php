@@ -58,7 +58,7 @@ Route::get('/login/peserta', function () {
 
 // Menampilkan halaman login
 Route::get('/login', function () {
-    return view('auth.login', ['loginRole' => null]);
+    return view('auth.login');
 })->name('login.form');
 
 // Memproses login
@@ -227,6 +227,10 @@ Route::middleware(['auth', 'role:peserta'])
 
             Route::get('/pengumuman', PengumumanPesertaController::class)
                 ->name('pengumuman.index');
+            Route::get('/pengumuman/{pengumuman}', [
+                PengumumanPesertaController::class,
+                'show',
+            ])->name('pengumuman.show');
         });
 
     });

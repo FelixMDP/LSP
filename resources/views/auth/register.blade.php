@@ -69,7 +69,7 @@
             <button class="button" type="submit">Kirim pendaftaran akun</button>
         </form>
 
-        <p class="muted" style="margin-top: 20px;">
+        <p class="muted auth-form-link">
             Sudah punya akun? <a href="{{ route('login.form') }}">Masuk</a>
         </p>
     </section>

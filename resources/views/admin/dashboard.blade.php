@@ -3,18 +3,6 @@
 @section('title', 'Dashboard Admin')
 
 @section('content')
-    <section class="hero dashboard-hero dashboard-hero--admin">
-        <div class="hero__content">
-            <div class="dashboard-hero__greeting">
-                <span class="dashboard-hero__greeting-mark" aria-hidden="true">✦</span>
-                <span data-dashboard-greeting>Selamat datang kembali</span>
-                <time data-dashboard-date></time>
-            </div>
-            <h1>Halo, <span class="dashboard-hero__name">{{ auth()->user()->name }}</span>.</h1>
-            <p>Ringkasan kerja dan informasi penting untuk membantu Anda mengelola layanan vaksinasi.</p>
-        </div>
-    </section>
-
     <div class="section-heading">
         <div>
             <h2>Menu pengelolaan</h2>

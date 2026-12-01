@@ -3,7 +3,7 @@
 @section('title', 'Beranda')
 
 @section('content')
-    <section class="hero home-hero">
+    <section class="hero home-hero" style="--home-hero-image: url({{ asset('images/vaksinasi-anak.jpg') }})">
         <div class="hero__content">
             <span class="eyebrow">Informasi vaksinasi yang lebih mudah</span>
             <h1>Jaga kesehatan, mulai dengan langkah yang terencana.</h1>
@@ -15,14 +15,6 @@
                 <a class="button" href="{{ route('jadwal.publik') }}">Jelajahi jadwal</a>
                 <a class="button button--outline" href="{{ route('login.form') }}">Masuk ke akun</a>
             </div>
-            <div class="home-hero__assurance">
-                <span aria-hidden="true">✓</span>
-                Informasi jadwal dapat dilihat tanpa membuat akun
-            </div>
-        </div>
-        <div class="hero__visual">
-            <img src="{{ asset('images/vaksinasi-anak.jpg') }}" alt="Petugas kesehatan memberikan vaksin kepada anak dengan didampingi orang tua">
-            <span class="hero__image-caption">Perlindungan kesehatan untuk keluarga</span>
         </div>
     </section>
 

@@ -4,10 +4,14 @@ use App\Models\BeritaKesehatan;
 use App\Models\Pengumuman;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
 
 beforeEach(function (): void {
+    Storage::fake('public');
+
     $this->admin = User::factory()->create([
         'role' => 'admin',
         'status_akun' => 'diterima',
@@ -32,14 +36,36 @@ test('admin dapat membuat pengumuman dan tercatat sebagai pembuat', function () 
         'admin_id' => $this->admin->id,
         'judul' => 'Jadwal vaksinasi',
         'isi' => 'Peserta diminta datang tepat waktu.',
+        'media_path' => null,
     ]);
 });
 
+test('admin dapat mengunggah gambar sebagai media tambahan pengumuman', function () {
+    $media = UploadedFile::fake()->create('jadwal-vaksin.jpg', 100, 'image/jpeg');
+
+    $this->actingAs($this->admin)
+        ->post(route('admin.pengumuman.store'), [
+            'judul' => 'Jadwal vaksinasi',
+            'isi' => 'Peserta diminta datang tepat waktu.',
+            'media' => $media,
+        ])
+        ->assertRedirect(route('admin.pengumuman.index'));
+
+    $pengumuman = Pengumuman::query()->where('judul', 'Jadwal vaksinasi')->firstOrFail();
+
+    expect(str_starts_with($pengumuman->media_mime_type, 'image/'))->toBeTrue();
+    expect(Storage::disk('public')->exists($pengumuman->media_path))->toBeTrue();
+});
+
 test('admin dapat mengubah pengumuman', function () {
+    $mediaPath = 'pengumuman/media-tetap.png';
+    Storage::disk('public')->put($mediaPath, 'gambar');
     $pengumuman = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Judul awal',
         'isi' => 'Isi awal',
+        'media_path' => $mediaPath,
+        'media_mime_type' => 'image/png',
     ]);
 
     $this->actingAs($this->admin)
@@ -53,14 +79,53 @@ test('admin dapat mengubah pengumuman', function () {
         'id' => $pengumuman->id,
         'judul' => 'Judul diperbarui',
         'isi' => 'Isi diperbarui',
+        'media_path' => $mediaPath,
     ]);
+    expect(Storage::disk('public')->exists($mediaPath))->toBeTrue();
+});
+
+test('admin dapat mengganti media pengumuman dengan video dan media lama dihapus', function () {
+    $mediaPathLama = 'pengumuman/media-lama.png';
+    Storage::disk('public')->put($mediaPathLama, 'gambar lama');
+    $pengumuman = Pengumuman::query()->create([
+        'admin_id' => $this->admin->id,
+        'judul' => 'Judul awal',
+        'isi' => 'Isi awal',
+        'media_path' => $mediaPathLama,
+        'media_mime_type' => 'image/png',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->put(route('admin.pengumuman.update', $pengumuman), [
+            'judul' => 'Judul diperbarui',
+            'isi' => 'Isi diperbarui',
+            'media' => UploadedFile::fake()->create('video-vaksin.mp4', 100, 'video/mp4'),
+        ])
+        ->assertRedirect(route('admin.pengumuman.index'));
+
+    $pengumuman->refresh();
+
+    expect($pengumuman->media_mime_type)->toBe('video/mp4');
+    expect($pengumuman->media_path)->not->toBe($mediaPathLama);
+    expect(Storage::disk('public')->exists($mediaPathLama))->toBeFalse();
+    expect(Storage::disk('public')->exists($pengumuman->media_path))->toBeTrue();
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.pengumuman.show', $pengumuman))
+        ->assertOk()
+        ->assertSee('<video controls preload="metadata" playsinline>', false)
+        ->assertSee('type="video/mp4"', false);
 });
 
 test('admin dapat menghapus pengumuman', function () {
+    $mediaPath = 'pengumuman/untuk-dihapus.png';
+    Storage::disk('public')->put($mediaPath, 'gambar');
     $pengumuman = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Pengumuman lama',
         'isi' => 'Isi lama',
+        'media_path' => $mediaPath,
+        'media_mime_type' => 'image/png',
     ]);
 
     $this->actingAs($this->admin)
@@ -70,6 +135,7 @@ test('admin dapat menghapus pengumuman', function () {
     $this->assertDatabaseMissing('pengumuman', [
         'id' => $pengumuman->id,
     ]);
+    expect(Storage::disk('public')->exists($mediaPath))->toBeFalse();
 });
 
 test('peserta dapat melihat daftar pengumuman dan kontennya di-escape', function () {
@@ -87,6 +153,33 @@ test('peserta dapat melihat daftar pengumuman dan kontennya di-escape', function
         ->assertDontSee('<script>alert(1)</script>', false);
 });
 
+test('peserta membuka pengumuman lewat popup dan memiliki halaman detail sebagai fallback', function () {
+    $mediaPath = 'pengumuman/info-vaksin.png';
+    Storage::disk('public')->put($mediaPath, 'gambar');
+    $pengumuman = Pengumuman::query()->create([
+        'admin_id' => $this->admin->id,
+        'judul' => 'Informasi vaksin terbaru',
+        'isi' => 'Silakan membaca informasi berikut.',
+        'media_path' => $mediaPath,
+        'media_mime_type' => 'image/png',
+    ]);
+    $detailUrl = route('peserta.pengumuman.show', $pengumuman);
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.pengumuman.index'))
+        ->assertOk()
+        ->assertSee($detailUrl)
+        ->assertSee('data-announcement-open="announcement-detail-'.$pengumuman->id.'"', false)
+        ->assertSee('<dialog', false);
+
+    $this->get($detailUrl)
+        ->assertOk()
+        ->assertSee('announcement-detail-page', false)
+        ->assertSee('Informasi vaksin terbaru')
+        ->assertSee('Silakan membaca informasi berikut.')
+        ->assertSee('src="/storage/'.$mediaPath.'"', false);
+});
+
 test('dashboard peserta menampilkan pengumuman terbaru dan tautan ke daftar lengkap', function () {
     $pengumumanLama = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
@@ -96,7 +189,7 @@ test('dashboard peserta menampilkan pengumuman terbaru dan tautan ke daftar leng
     $pengumumanLama->created_at = now()->subDays(2);
     $pengumumanLama->save();
 
-    Pengumuman::query()->create([
+    $pengumumanTerbaru = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Pengumuman terbaru',
         'isi' => 'Informasi yang perlu diketahui peserta.',
@@ -115,9 +208,15 @@ test('dashboard peserta menampilkan pengumuman terbaru dan tautan ke daftar leng
         ->assertOk()
         ->assertSee('Pengumuman untuk Anda')
         ->assertSee('Pengumuman terbaru')
-        ->assertSee('data-dashboard-greeting')
+        ->assertSee(route('peserta.pengumuman.show', $pengumumanTerbaru))
+        ->assertSee('data-announcement-open=', false)
+        ->assertSee('<dialog', false)
         ->assertSee('data-dashboard-date')
+        ->assertDontSee('data-dashboard-greeting')
+        ->assertDontSee('dashboard-hero')
         ->assertDontSee('dashboard-hero__art')
+        ->assertDontSee('dashboard-hero__greeting-mark')
+        ->assertDontSee('✦')
         ->assertDontSee('Pengumuman lama')
         ->assertSee(route('peserta.pengumuman.index'))
         ->assertSee('data-slide-carousel')
@@ -174,8 +273,12 @@ test('dashboard admin menampilkan ringkasan pengumuman terbaru', function () {
         ->get(route('admin.dashboard'))
         ->assertOk()
         ->assertSee('Pengumuman yang sudah dibagikan')
-        ->assertSee('data-dashboard-greeting')
+        ->assertSee('data-dashboard-date')
+        ->assertDontSee('data-dashboard-greeting')
+        ->assertDontSee('dashboard-hero')
         ->assertDontSee('dashboard-hero__art')
+        ->assertDontSee('dashboard-hero__greeting-mark')
+        ->assertDontSee('✦')
         ->assertSee('Pengumuman untuk dashboard admin')
         ->assertSee(route('admin.pengumuman.index'))
         ->assertDontSee('data-history-back');
@@ -224,6 +327,34 @@ test('judul dan isi pengumuman wajib diisi', function () {
     $this->assertDatabaseCount('pengumuman', 0);
 });
 
+test('media pengumuman menolak tipe file yang tidak didukung', function () {
+    $this->actingAs($this->admin)
+        ->from(route('admin.pengumuman.create'))
+        ->post(route('admin.pengumuman.store'), [
+            'judul' => 'Pengumuman media',
+            'isi' => 'Informasi untuk peserta.',
+            'media' => UploadedFile::fake()->create('dokumen.pdf', 100, 'application/pdf'),
+        ])
+        ->assertRedirect(route('admin.pengumuman.create'))
+        ->assertSessionHasErrors('media');
+
+    $this->assertDatabaseCount('pengumuman', 0);
+});
+
+test('media pengumuman dibatasi hingga 20 MB', function () {
+    $this->actingAs($this->admin)
+        ->from(route('admin.pengumuman.create'))
+        ->post(route('admin.pengumuman.store'), [
+            'judul' => 'Pengumuman media',
+            'isi' => 'Informasi untuk peserta.',
+            'media' => UploadedFile::fake()->create('video-vaksin.mp4', 20481, 'video/mp4'),
+        ])
+        ->assertRedirect(route('admin.pengumuman.create'))
+        ->assertSessionHasErrors('media');
+
+    $this->assertDatabaseCount('pengumuman', 0);
+});
+
 test('peserta tidak dapat mengakses route pengelolaan pengumuman admin', function () {
     $this->actingAs($this->peserta)
         ->get(route('admin.pengumuman.index'))
@@ -239,5 +370,14 @@ test('peserta tidak dapat mengakses route pengelolaan pengumuman admin', functio
 test('admin tidak menggunakan halaman pengumuman peserta', function () {
     $this->actingAs($this->admin)
         ->get(route('peserta.pengumuman.index'))
+        ->assertForbidden();
+
+    $pengumuman = Pengumuman::query()->create([
+        'admin_id' => $this->admin->id,
+        'judul' => 'Tidak untuk admin',
+        'isi' => 'Detail peserta.',
+    ]);
+
+    $this->get(route('peserta.pengumuman.show', $pengumuman))
         ->assertForbidden();
 });

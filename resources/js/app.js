@@ -104,20 +104,7 @@ if (
     });
 }
 
-const dashboardGreeting = document.querySelector('[data-dashboard-greeting]');
 const dashboardDate = document.querySelector('[data-dashboard-date]');
-
-if (dashboardGreeting instanceof HTMLElement) {
-    const hour = new Date().getHours();
-
-    dashboardGreeting.textContent = hour < 11
-        ? 'Selamat pagi'
-        : hour < 15
-            ? 'Selamat siang'
-            : hour < 18
-                ? 'Selamat sore'
-                : 'Selamat malam';
-}
 
 if (dashboardDate instanceof HTMLTimeElement) {
     dashboardDate.textContent = new Intl.DateTimeFormat('id-ID', {
@@ -165,6 +152,40 @@ document.querySelectorAll('[data-slide-carousel]').forEach((carousel) => {
     carousel.querySelector('[data-slide-next]')?.addEventListener('click', () => {
         track.scrollBy({ left: track.clientWidth, behavior: 'smooth' });
     });
+});
+
+document.querySelectorAll('dialog[data-announcement-dialog]').forEach((dialog) => {
+    dialog.addEventListener('click', (event) => {
+        if (event.target === dialog) {
+            dialog.close();
+        }
+    });
+
+    dialog.addEventListener('close', () => {
+        dialog.querySelectorAll('video').forEach((video) => {
+            video.pause();
+        });
+    });
+});
+
+document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const trigger = event.target.closest('a[data-announcement-open]');
+
+    if (!(trigger instanceof HTMLAnchorElement)) {
+        return;
+    }
+
+    const dialogId = trigger.dataset.announcementOpen;
+    const dialog = dialogId ? document.getElementById(dialogId) : null;
+
+    if (dialog instanceof HTMLDialogElement && !dialog.open) {
+        event.preventDefault();
+        dialog.showModal();
+    }
 });
 
 document.addEventListener('click', (event) => {

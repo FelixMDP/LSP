@@ -22,6 +22,9 @@
                 <span class="badge">Oleh {{ $item->admin->name }}</span>
             </div>
             <p>{{ $item->isi }}</p>
+            @if ($item->media_path && $item->media_mime_type)
+                @include('partials.pengumuman-media', ['item' => $item])
+            @endif
             <div class="actions">
                 <a class="button button--outline" href="{{ route('admin.pengumuman.edit', $item) }}">Edit</a>
                 <form action="{{ route('admin.pengumuman.destroy', $item) }}" method="POST">

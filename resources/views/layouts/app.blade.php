@@ -41,11 +41,12 @@
                         <span>{{ auth()->user()->role === 'admin' ? 'Panel Admin' : 'Portal Peserta' }}</span>
                         <strong>@yield('title')</strong>
                     </div>
+                    <time class="panel-topbar__date" data-dashboard-date></time>
                 </header>
     @else
         <header class="site-header">
             <a class="brand" href="{{ route('home') }}">
-                <img class="brand-mark-image" src="{{ asset('images/vaksin-sehat-logo.svg') }}" alt="" width="38" height="38">
+                <img class="brand-mark-image" src="{{ asset('images/vaksinsehat-logo.jpg') }}" alt="" width="38" height="38">
                 <span>Vaksin<span class="brand-accent">Sehat</span></span>
             </a>
 

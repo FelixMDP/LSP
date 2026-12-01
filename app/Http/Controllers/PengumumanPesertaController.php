@@ -16,4 +16,11 @@ class PengumumanPesertaController extends Controller
 
         return view('peserta.pengumuman.index', compact('pengumuman'));
     }
+
+    public function show(Pengumuman $pengumuman): View
+    {
+        $pengumuman->load('admin:id,name');
+
+        return view('peserta.pengumuman.show', compact('pengumuman'));
+    }
 }

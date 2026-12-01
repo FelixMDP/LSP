@@ -3,19 +3,6 @@
 @section('title', 'Dashboard Peserta')
 
 @section('content')
-    <section class="hero dashboard-hero dashboard-hero--peserta">
-        <div class="hero__content">
-            <div class="dashboard-hero__greeting">
-                <span class="dashboard-hero__greeting-mark" aria-hidden="true">✦</span>
-                <span data-dashboard-greeting>Senang bertemu Anda kembali</span>
-                <time data-dashboard-date></time>
-            </div>
-            <h1>Halo, <span class="dashboard-hero__name">{{ Auth::user()->name }}</span>.</h1>
-            <p>Semua informasi dan langkah vaksinasi Anda ada di satu tempat.</p>
-            <span class="badge">Akun {{ Auth::user()->status_akun }}</span>
-        </div>
-    </section>
-
     <section class="dashboard-announcements" aria-labelledby="peserta-announcement-title">
         <div class="section-heading">
             <div>
@@ -39,10 +26,24 @@
                 <div class="announcement-carousel__track" data-slide-track id="announcement-track">
                     @foreach ($pengumuman as $item)
                         <article class="announcement-preview" data-announcement-slide>
-                            <span class="announcement-date">{{ $item->created_at->format('d M Y') }}</span>
-                            <h3>{{ $item->judul }}</h3>
+                            <a
+                                class="announcement-date"
+                                href="{{ route('peserta.pengumuman.show', $item) }}"
+                                data-announcement-open="announcement-detail-{{ $item->id }}"
+                                aria-haspopup="dialog"
+                                aria-label="Lihat detail pengumuman {{ $item->judul }}"
+                            >{{ $item->created_at->format('d M Y') }}</a>
+                            <h3>
+                                <a
+                                    class="announcement-detail-link"
+                                    href="{{ route('peserta.pengumuman.show', $item) }}"
+                                    data-announcement-open="announcement-detail-{{ $item->id }}"
+                                    aria-haspopup="dialog"
+                                >{{ $item->judul }}</a>
+                            </h3>
                             <p>{{ \Illuminate\Support\Str::limit($item->isi, 180) }}</p>
                             <span class="announcement-author">Dari {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
+                            @include('partials.announcement-detail-dialog', ['item' => $item])
                         </article>
                     @endforeach
                 </div>
