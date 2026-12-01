@@ -14,7 +14,8 @@
     @if ($jadwal->isEmpty())
         <div class="empty-state">Belum ada jadwal vaksinasi mendatang.</div>
     @else
-        <div class="table-wrap">
+        <p class="table-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar jadwal vaksinasi, dapat digeser horizontal">
             <table>
                 <thead>
                     <tr>
@@ -29,7 +30,7 @@
                         @php
                             $sisaKuota = max($item->kuota - $item->pendaftaran_aktif_count, 0);
                         @endphp
-                        <tr>
+                        <tr data-table-row>
                             <td><strong>{{ $item->tanggal->format('d-m-Y') }}</strong></td>
                             <td>{{ substr($item->jam_mulai, 0, 5) }}-{{ substr($item->jam_selesai, 0, 5) }}</td>
                             <td>{{ $sisaKuota }} dari {{ $item->kuota }}</td>
@@ -51,5 +52,6 @@
                 </tbody>
             </table>
         </div>
+        <div class="pagination-wrap">{{ $jadwal->links() }}</div>
     @endif
 @endsection

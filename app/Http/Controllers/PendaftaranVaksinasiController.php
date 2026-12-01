@@ -30,7 +30,8 @@ class PendaftaranVaksinasiController extends Controller
             ->whereDate('tanggal', '>=', today())
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('peserta.jadwal.index', compact('jadwal'));
     }

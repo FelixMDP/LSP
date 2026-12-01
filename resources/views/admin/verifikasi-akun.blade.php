@@ -14,7 +14,8 @@
     @if ($peserta->isEmpty())
         <div class="empty-state">Tidak ada akun yang menunggu verifikasi.</div>
     @else
-        <div class="table-wrap">
+        <p class="table-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar akun peserta, dapat digeser horizontal">
             <table>
                 <thead>
                     <tr>
@@ -26,7 +27,7 @@
                 </thead>
                 <tbody>
                     @foreach ($peserta as $user)
-                        <tr>
+                        <tr data-table-row>
                             <td><strong>{{ $user->name }}</strong><br><span class="muted">{{ $user->email }}</span></td>
                             <td>NIK: {{ $user->profilPeserta?->nik ?? '-' }}<br>Telepon: {{ $user->profilPeserta?->no_telepon ?? '-' }}</td>
                             <td>{{ $user->profilPeserta?->alamat ?? '-' }}</td>
@@ -49,5 +50,6 @@
                 </tbody>
             </table>
         </div>
+        <div class="pagination-wrap">{{ $peserta->links() }}</div>
     @endif
 @endsection

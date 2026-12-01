@@ -14,7 +14,8 @@
     @if ($pembayaran->isEmpty())
         <div class="empty-state">Belum ada bukti pembayaran yang masuk.</div>
     @else
-        <div class="table-wrap">
+        <p class="table-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar pembayaran, dapat digeser horizontal">
             <table>
                 <thead>
                     <tr>
@@ -26,7 +27,7 @@
                 </thead>
                 <tbody>
                     @foreach ($pembayaran as $item)
-                        <tr>
+                        <tr data-table-row>
                             <td>
                                 <strong>{{ $item->pendaftaran->user->name }}</strong><br>
                                 <span class="muted">{{ $item->pendaftaran->user->email }}</span><br>

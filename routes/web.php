@@ -71,6 +71,7 @@ Route::get('/register', function () {
 
 // Memproses registrasi
 Route::post('/register', [AuthController::class, 'register'])
+    ->middleware('throttle:5,1')
     ->name('register');
 
 // Logout

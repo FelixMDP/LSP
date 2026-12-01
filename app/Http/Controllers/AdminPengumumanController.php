@@ -14,7 +14,8 @@ class AdminPengumumanController extends Controller
         $pengumuman = Pengumuman::query()
             ->with('admin')
             ->latest()
-            ->paginate(15);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.pengumuman.index', compact('pengumuman'));
     }

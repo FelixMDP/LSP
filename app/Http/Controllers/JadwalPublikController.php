@@ -17,7 +17,8 @@ class JadwalPublikController extends Controller
             ->whereDate('tanggal', '>=', today())
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
-            ->paginate(15);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('jadwal.publik', compact('jadwal'));
     }

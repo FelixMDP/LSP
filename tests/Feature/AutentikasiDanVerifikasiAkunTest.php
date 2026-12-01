@@ -1,7 +1,9 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 uses(RefreshDatabase::class);
@@ -56,6 +58,112 @@ test('peserta dapat registrasi dan profilnya tersimpan dengan status pending', f
         'Password123',
         User::query()->where('email', 'baru@example.test')->value('password')
     ))->toBeTrue();
+});
+
+test('registrasi mengembalikan validasi ketika email dipakai request bersamaan', function () {
+    $email = 'race-email@example.test';
+    $competitorInserted = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$competitorInserted, $email): void {
+        if (
+            $competitorInserted
+            || ! str_contains($query->sql, 'profil_peserta')
+            || ! str_contains($query->sql, 'nik')
+        ) {
+            return;
+        }
+
+        $competitorInserted = true;
+        $competitor = User::factory()->create(['email' => $email]);
+        $competitor->profilPeserta()->create([
+            'nik' => '3333333333333333',
+            'no_telepon' => '081234567892',
+            'alamat' => 'Alamat request bersamaan',
+        ]);
+    });
+
+    $this->from(route('register.form'))
+        ->post(route('register'), [
+            'name' => 'Peserta Race',
+            'email' => $email,
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+            'nik' => '4444444444444444',
+            'no_telepon' => '081234567893',
+            'alamat' => 'Alamat peserta',
+        ])
+        ->assertRedirect(route('register.form'))
+        ->assertSessionHasErrors('email');
+
+    expect($competitorInserted)->toBeTrue();
+    $this->assertDatabaseCount('users', 3);
+    $this->assertDatabaseMissing('profil_peserta', [
+        'nik' => '4444444444444444',
+    ]);
+});
+
+test('registrasi mengembalikan validasi ketika NIK dipakai request bersamaan', function () {
+    $nik = '5555555555555555';
+    $competitorInserted = false;
+
+    DB::listen(function (QueryExecuted $query) use (&$competitorInserted, $nik): void {
+        if (
+            $competitorInserted
+            || ! str_contains($query->sql, 'profil_peserta')
+            || ! str_contains($query->sql, 'nik')
+        ) {
+            return;
+        }
+
+        $competitorInserted = true;
+        $competitor = User::factory()->create(['email' => 'race-nik@example.test']);
+        $competitor->profilPeserta()->create([
+            'nik' => $nik,
+            'no_telepon' => '081234567892',
+            'alamat' => 'Alamat request bersamaan',
+        ]);
+    });
+
+    $this->from(route('register.form'))
+        ->post(route('register'), [
+            'name' => 'Peserta Race',
+            'email' => 'unique-race-nik@example.test',
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+            'nik' => $nik,
+            'no_telepon' => '081234567893',
+            'alamat' => 'Alamat peserta',
+        ])
+        ->assertRedirect(route('register.form'))
+        ->assertSessionHasErrors('nik');
+
+    expect($competitorInserted)->toBeTrue();
+    $this->assertDatabaseMissing('users', [
+        'email' => 'unique-race-nik@example.test',
+    ]);
+    $this->assertDatabaseCount('profil_peserta', 2);
+});
+
+test('registrasi membatasi request berulang dari alamat yang sama', function () {
+    foreach (range(1, 6) as $number) {
+        $response = $this->post(route('register'), [
+            'name' => "Peserta Rate Limit {$number}",
+            'email' => "rate-limit-{$number}@example.test",
+            'password' => 'Password123',
+            'password_confirmation' => 'Password123',
+            'nik' => str_pad((string) $number, 16, '0', STR_PAD_LEFT),
+            'no_telepon' => '081234567893',
+            'alamat' => 'Alamat peserta',
+        ]);
+
+        if ($number < 6) {
+            $response->assertRedirect(route('register.form'));
+        } else {
+            $response->assertTooManyRequests();
+        }
+    }
+
+    $this->assertDatabaseCount('users', 7);
 });
 
 test('registrasi menolak email yang sudah digunakan', function () {
@@ -227,6 +335,41 @@ test('admin dapat melihat peserta pending beserta profilnya', function () {
         ->assertOk()
         ->assertSee($this->peserta->name)
         ->assertSee('1111111111111111');
+});
+
+test('daftar verifikasi akun membatasi hasil menjadi sepuluh per halaman', function () {
+    foreach (range(1, 12) as $number) {
+        $peserta = User::factory()->create([
+            'name' => sprintf('Peserta Halaman %02d', $number),
+            'role' => 'peserta',
+            'status_akun' => 'pending',
+        ]);
+        $peserta->profilPeserta()->create([
+            'nik' => str_pad((string) (6000000000000000 + $number), 16, '0', STR_PAD_LEFT),
+            'no_telepon' => '081234567890',
+            'alamat' => 'Alamat daftar verifikasi',
+        ]);
+        $peserta->forceFill([
+            'created_at' => now()->addSeconds($number),
+            'updated_at' => now()->addSeconds($number),
+        ])->save();
+    }
+
+    $pageSatu = $this->actingAs($this->admin)
+        ->get(route('admin.verifikasi-akun.index'))
+        ->assertOk()
+        ->assertSee('pagination-wrap')
+        ->assertSee('dapat digeser horizontal')
+        ->assertSee('Peserta Halaman 12')
+        ->assertDontSee('Peserta Halaman 01');
+
+    expect(substr_count($pageSatu->getContent(), 'data-table-row'))->toBe(10);
+
+    $pageDua = $this->get(route('admin.verifikasi-akun.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee('Peserta Halaman 01');
+
+    expect(substr_count($pageDua->getContent(), 'data-table-row'))->toBe(3);
 });
 
 test('admin dapat menerima pendaftaran akun dan sistem mencatat verifikator', function () {

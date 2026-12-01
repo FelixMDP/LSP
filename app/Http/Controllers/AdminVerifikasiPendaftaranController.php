@@ -16,7 +16,8 @@ class AdminVerifikasiPendaftaranController extends Controller
             ->with(['user.profilPeserta', 'jadwal'])
             ->where('status_pendaftaran', PendaftaranVaksinasi::STATUS_PENDING)
             ->latest()
-            ->paginate(15);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.pendaftaran.index', compact('pendaftaran'));
     }

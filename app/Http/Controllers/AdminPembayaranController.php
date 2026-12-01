@@ -24,7 +24,8 @@ class AdminPembayaranController extends Controller
                 'verifier',
             ])
             ->latest()
-            ->paginate(15);
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.pembayaran.index', compact('pembayaran'));
     }

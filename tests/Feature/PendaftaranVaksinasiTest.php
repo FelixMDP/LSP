@@ -29,6 +29,29 @@ test('peserta dapat melihat jadwal mendatang dan sisa kuotanya', function () {
         ->assertSee('Pilih jadwal');
 });
 
+test('daftar jadwal peserta membatasi hasil menjadi sepuluh per halaman', function () {
+    foreach (range(3, 13) as $day) {
+        JadwalVaksinasi::query()->create([
+            'tanggal' => today()->addDays($day),
+            'jam_mulai' => '08:00:00',
+            'jam_selesai' => '12:00:00',
+            'kuota' => 2,
+        ]);
+    }
+
+    $pageSatu = $this->actingAs($this->peserta)
+        ->get(route('peserta.jadwal.index'))
+        ->assertOk()
+        ->assertSee('pagination-wrap');
+
+    expect(substr_count($pageSatu->getContent(), 'data-table-row'))->toBe(10);
+
+    $pageDua = $this->get(route('peserta.jadwal.index', ['page' => 2]))
+        ->assertOk();
+
+    expect(substr_count($pageDua->getContent(), 'data-table-row'))->toBe(2);
+});
+
 test('peserta dapat mendaftar dan status pendaftaran menjadi pending', function () {
     $this->actingAs($this->peserta)
         ->post(route('peserta.jadwal.store'), [

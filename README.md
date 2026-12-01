@@ -6,14 +6,14 @@ VaksinSehat adalah aplikasi pendaftaran vaksinasi yang mengelola perjalanan pese
 
 ### Persyaratan sistem
 
-| Komponen | Persyaratan |
-| --- | --- |
-| PHP | 8.2 atau lebih baru |
-| Composer | Composer 2.x |
-| Node.js | `^20.19.0` atau `>=22.12.0` (persyaratan Vite 7) |
-| npm | npm yang disertakan dengan Node.js |
+| Komponen | Persyaratan                                                        |
+| -------- | ------------------------------------------------------------------ |
+| PHP      | 8.2 atau lebih baru                                                |
+| Composer | Composer 2.x                                                       |
+| Node.js  | `^20.19.0` atau `>=22.12.0` (persyaratan Vite 7)                   |
+| npm      | npm yang disertakan dengan Node.js                                 |
 | Database | SQLite (konfigurasi awal) atau MySQL dengan driver PDO yang sesuai |
-| Browser | Versi terbaru Chrome, Firefox, Edge, atau Safari |
+| Browser  | Versi terbaru Chrome, Firefox, Edge, atau Safari                   |
 
 Versi yang telah diverifikasi pada lingkungan pengembangan: PHP 8.2.12, Laravel Framework 12.74.0, Node.js 24.15.0, npm 11.12.1, Vite 7.3.8, Tailwind CSS 4.3.5, dan Pest 3.8.7. Rentang versi dan dependensi proyek didefinisikan di `composer.json`, `composer.lock`, `package.json`, dan `package-lock.json`.
 
@@ -44,6 +44,7 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 ### Akun dan akses
 
 - Peserta membuat akun dengan nama, email, kata sandi, NIK, nomor telepon, dan alamat.
+- Registrasi membatasi maksimal lima request per menit per alamat IP. Indeks unik email dan NIK tetap menjadi perlindungan utama untuk request bersamaan; benturan ditangani sebagai kesalahan validasi dan transaksi mencegah akun parsial.
 - Akun peserta baru berstatus menunggu verifikasi. Admin menerima atau menolak akun sebelum peserta dapat menggunakan fitur pendaftaran.
 - Admin dan peserta menggunakan satu halaman `/login` lalu memilih peran pada formulir. Pemeriksaan peran melindungi halaman masing-masing.
 - Akun yang belum disetujui diarahkan ke halaman status akun. Peserta yang belum login atau belum disetujui tidak dapat menggunakan fitur pendaftaran dan pembayaran.
@@ -51,6 +52,7 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 ### Pendaftaran jadwal
 
 - Peserta yang akunnya telah disetujui memilih jadwal yang masih memiliki kuota.
+- Daftar jadwal dan daftar admin dibatasi sepuluh baris per halaman, dengan navigasi halaman dan dukungan geser horizontal untuk tabel berkolom lebar.
 - Jadwal baru dibuat otomatis setiap hari pukul 00.05 waktu Jakarta jika tanggal hari tersebut belum memiliki jadwal. Slot bergantian pukul 08.00–12.00 dan 09.00–13.00, masing-masing berkuota 50, termasuk akhir pekan.
 - Perintah dapat dijalankan manual dengan `php artisan vaksinasi:generate-daily-schedule`. Jika jadwal hari ini sudah ada, perintah tidak membuat duplikat atau mengubah jadwal yang ada.
 - Jadwal lampau, kuota penuh, dan pendaftaran ganda ditolak oleh server.
@@ -107,52 +109,52 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 
 2. Pasang dependensi. `npm ci` menggunakan lockfile agar versi paket frontend konsisten:
 
-   ```sh
-   composer install
-   npm ci
-   ```
+    ```sh
+    composer install
+    npm ci
+    ```
 
 3. Buat file konfigurasi lokal dari `.env.example`:
 
-   ```sh
-   cp .env.example .env
-   ```
+    ```sh
+    cp .env.example .env
+    ```
 
-   Pada Windows PowerShell, gunakan:
+    Pada Windows PowerShell, gunakan:
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+    ```powershell
+    Copy-Item .env.example .env
+    ```
 
 4. Buat kunci aplikasi:
 
-   ```sh
-   php artisan key:generate
-   ```
+    ```sh
+    php artisan key:generate
+    ```
 
 5. Atur koneksi database dan biaya di `.env`. Konfigurasi awal menggunakan SQLite dan file database `database/database.sqlite`; jika memilih MySQL, sesuaikan `DB_CONNECTION`, host, nama database, username, dan password.
 
-   ```dotenv
-   DB_CONNECTION=sqlite
-   VAKSINASI_BIAYA=500000
-   ```
+    ```dotenv
+    DB_CONNECTION=sqlite
+    VAKSINASI_BIAYA=500000
+    ```
 
 6. Jalankan migrasi dan seeder:
 
-   ```sh
-   php artisan migrate --seed
-   ```
+    ```sh
+    php artisan migrate --seed
+    ```
 
-   Seeder menambahkan akun admin awal, contoh jadwal vaksinasi, dan berita edukasi awal. Akun admin seeder ditujukan untuk pengembangan lokal; perbarui kredensialnya sebelum deployment.
+    Seeder menambahkan akun admin awal, contoh jadwal vaksinasi, dan berita edukasi awal. Akun admin seeder ditujukan untuk pengembangan lokal; perbarui kredensialnya sebelum deployment.
 
 7. Bangun aset frontend dan jalankan aplikasi:
 
-   ```sh
-   npm run build
-   composer run dev
-   ```
+    ```sh
+    npm run build
+    composer run dev
+    ```
 
-   `composer run dev` menjalankan web server, Vite, worker antrean, dan Laravel Scheduler. Scheduler memproses pendaftaran kedaluwarsa setiap menit, membuat jadwal pukul 00.05 WIB, serta mencari berita kesehatan pukul 08.00 WIB.
+    `composer run dev` menjalankan web server, Vite, worker antrean, dan Laravel Scheduler. Scheduler memproses pendaftaran kedaluwarsa setiap menit, membuat jadwal pukul 00.05 WIB, serta mencari berita kesehatan pukul 08.00 WIB.
 
 ### Konfigurasi berita otomatis (opsional)
 

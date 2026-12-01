@@ -15,7 +15,8 @@ class AdminVerifikasiAkunController extends Controller
             ->where('role', 'peserta')
             ->where('status_akun', 'pending')
             ->latest()
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('admin.verifikasi-akun', compact('peserta'));
     }

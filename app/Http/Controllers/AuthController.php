@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -23,22 +24,42 @@ class AuthController extends Controller
             'alamat' => 'required|string',
         ]);
 
-        DB::transaction(function () use ($validated) {
+        try {
+            DB::transaction(function () use ($validated): void {
+                $user = User::create([
+                    'name' => $validated['name'],
+                    'email' => $validated['email'],
+                    'password' => $validated['password'],
+                    'role' => 'peserta',
+                    'status_akun' => 'pending',
+                ]);
 
-            $user = User::create([
-                'name' => $validated['name'],
-                'email' => $validated['email'],
-                'password' => $validated['password'],
-                'role' => 'peserta',
-                'status_akun' => 'pending',
-            ]);
+                $user->profilPeserta()->create([
+                    'nik' => $validated['nik'],
+                    'no_telepon' => $validated['no_telepon'],
+                    'alamat' => $validated['alamat'],
+                ]);
+            });
+        } catch (UniqueConstraintViolationException $exception) {
+            $message = strtolower($exception->getMessage());
 
-            $user->profilPeserta()->create([
-                'nik' => $validated['nik'],
-                'no_telepon' => $validated['no_telepon'],
-                'alamat' => $validated['alamat'],
-            ]);
-        });
+            if (str_contains($message, 'users.email') || str_contains($message, 'users_email_unique')) {
+                throw ValidationException::withMessages([
+                    'email' => ['Email sudah digunakan. Silakan gunakan email lain.'],
+                ]);
+            }
+
+            if (
+                str_contains($message, 'profil_peserta.nik')
+                || str_contains($message, 'profil_peserta_nik_unique')
+            ) {
+                throw ValidationException::withMessages([
+                    'nik' => ['NIK sudah terdaftar. Periksa kembali data Anda.'],
+                ]);
+            }
+
+            throw $exception;
+        }
 
         return redirect()
             ->route('register.form')

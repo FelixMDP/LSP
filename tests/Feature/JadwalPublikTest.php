@@ -38,6 +38,28 @@ test('guest dapat melihat jadwal mendatang dan sisa kuota tanpa aksi pendaftaran
         ->assertDontSee('<form', false);
 });
 
+test('daftar jadwal publik membatasi hasil menjadi sepuluh per halaman', function () {
+    foreach (range(4, 14) as $day) {
+        JadwalVaksinasi::query()->create([
+            'tanggal' => today()->addDays($day),
+            'jam_mulai' => '08:00:00',
+            'jam_selesai' => '12:00:00',
+            'kuota' => 3,
+        ]);
+    }
+
+    $pageSatu = $this->get(route('jadwal.publik'))
+        ->assertOk()
+        ->assertSee('pagination-wrap');
+
+    expect(substr_count($pageSatu->getContent(), 'data-table-row'))->toBe(10);
+
+    $pageDua = $this->get(route('jadwal.publik', ['page' => 2]))
+        ->assertOk();
+
+    expect(substr_count($pageDua->getContent(), 'data-table-row'))->toBe(2);
+});
+
 test('guest dapat melihat jadwal yang kuotanya sudah penuh', function () {
     $this->jadwal->update(['kuota' => 1]);
 

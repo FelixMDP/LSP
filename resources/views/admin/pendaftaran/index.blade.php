@@ -14,7 +14,8 @@
     @if ($pendaftaran->isEmpty())
         <div class="empty-state">Tidak ada pendaftaran yang menunggu verifikasi.</div>
     @else
-        <div class="table-wrap">
+        <p class="table-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
+        <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar pendaftaran, dapat digeser horizontal">
             <table>
                 <thead>
                     <tr>
@@ -26,7 +27,7 @@
                 </thead>
                 <tbody>
                     @foreach ($pendaftaran as $item)
-                        <tr>
+                        <tr data-table-row>
                             <td><strong>{{ $item->user->name }}</strong><br><span class="muted">{{ $item->user->email }}</span></td>
                             <td>{{ $item->user->profilPeserta?->nik ?? '-' }}</td>
                             <td>{{ $item->jadwal->tanggal->format('d-m-Y') }}<br>{{ substr($item->jadwal->jam_mulai, 0, 5) }}-{{ substr($item->jadwal->jam_selesai, 0, 5) }}</td>
