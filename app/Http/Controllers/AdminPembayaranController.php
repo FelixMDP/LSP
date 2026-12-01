@@ -33,7 +33,9 @@ class AdminPembayaranController extends Controller
     public function bukti(Pembayaran $pembayaran): StreamedResponse
     {
         abort_unless(
-            Storage::disk('local')->exists($pembayaran->bukti_pembayaran),
+            is_string($pembayaran->bukti_pembayaran)
+            && $pembayaran->bukti_pembayaran !== ''
+            && Storage::disk('local')->exists($pembayaran->bukti_pembayaran),
             404,
             'Bukti pembayaran tidak ditemukan.'
         );

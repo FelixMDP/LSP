@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 class PendaftaranVaksinasi extends Model
 {
@@ -39,9 +40,96 @@ class PendaftaranVaksinasi extends Model
     public static function expireRejectedPaymentRegistrations(): int
     {
         $cutoff = now()->subHour();
+        $nowJakarta = now('Asia/Jakarta');
         $expiredCount = 0;
 
-        DB::transaction(function () use ($cutoff, &$expiredCount): void {
+        DB::transaction(function () use ($cutoff, $nowJakarta, &$expiredCount): void {
+            $unpaidRegistrationIds = static::query()
+                ->where('status_pendaftaran', self::STATUS_DITERIMA)
+                ->whereHas('jadwal', function (Builder $query) use ($nowJakarta): void {
+                    $query->where(function (Builder $query) use ($nowJakarta): void {
+                        $query
+                            ->whereDate('tanggal', '<', $nowJakarta->toDateString())
+                            ->orWhere(function (Builder $query) use ($nowJakarta): void {
+                                $query
+                                    ->whereDate('tanggal', $nowJakarta->toDateString())
+                                    ->whereTime('jam_selesai', '<=', $nowJakarta->format('H:i:s'));
+                            });
+                    });
+                })
+                ->where(function (Builder $query): void {
+                    $query
+                        ->whereDoesntHave('pembayaran')
+                        ->orWhereHas('pembayaran', function (Builder $query): void {
+                            $query
+                                ->where('status_pembayaran', Pembayaran::STATUS_PENDING)
+                                ->whereNull('bukti_pembayaran');
+                        });
+                })
+                ->lockForUpdate()
+                ->pluck('id');
+
+            foreach ($unpaidRegistrationIds as $registrationId) {
+                $registration = static::query()
+                    ->lockForUpdate()
+                    ->findOrFail($registrationId);
+
+                if ($registration->getAttribute('status_pendaftaran') !== self::STATUS_DITERIMA) {
+                    continue;
+                }
+
+                $jadwal = JadwalVaksinasi::query()
+                    ->lockForUpdate()
+                    ->findOrFail($registration->getAttribute('jadwal_id'));
+
+                if (! $jadwal->hasEnded($nowJakarta)) {
+                    continue;
+                }
+
+                $payment = Pembayaran::query()
+                    ->where('pendaftaran_id', $registration->getKey())
+                    ->lockForUpdate()
+                    ->first();
+
+                if (
+                    $payment
+                    && (
+                        $payment->status_pembayaran !== Pembayaran::STATUS_PENDING
+                        || $payment->bukti_pembayaran !== null
+                    )
+                ) {
+                    continue;
+                }
+
+                $rejectionData = [
+                    'status_pembayaran' => Pembayaran::STATUS_DITOLAK,
+                    'alasan_penolakan' => 'Pembayaran otomatis ditolak karena bukti pembayaran belum dikirim hingga jadwal vaksinasi berakhir.',
+                    'verified_by' => null,
+                    'verified_at' => now(),
+                ];
+
+                if ($payment === null) {
+                    $biaya = config('vaksinasi.biaya');
+
+                    if (! \is_int($biaya) || $biaya < 1) {
+                        throw new LogicException('Nominal pembayaran belum dikonfigurasi untuk menolak pembayaran yang melewati batas waktu.');
+                    }
+
+                    $registration->pembayaran()->create([
+                        'jumlah_pembayaran' => $biaya,
+                        'bukti_pembayaran' => null,
+                        ...$rejectionData,
+                    ]);
+                } else {
+                    $payment->update($rejectionData);
+                }
+
+                $registration->update([
+                    'status_pendaftaran' => self::STATUS_KEDALUWARSA,
+                ]);
+                $expiredCount++;
+            }
+
             $registrationIds = static::query()
                 ->where('status_pendaftaran', self::STATUS_DITERIMA)
                 ->whereHas('pembayaran', function (Builder $query) use ($cutoff): void {

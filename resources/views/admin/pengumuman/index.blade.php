@@ -13,18 +13,21 @@
     </div>
 
     @forelse ($pengumuman as $item)
-        <article class="content-card">
-            <div class="section-heading">
-                <div>
-                    <span class="eyebrow">{{ $item->created_at->format('d-m-Y H:i') }}</span>
-                    <h2>{{ $item->judul }}</h2>
+        <div class="announcement-admin-entry">
+            <a
+                class="content-card announcement-admin-entry__link"
+                href="{{ route('pengumuman.show', $item) }}"
+                aria-label="Buka pengumuman: {{ $item->judul }}"
+            >
+                <div class="section-heading">
+                    <div>
+                        <span class="eyebrow">{{ $item->created_at->format('d-m-Y H:i') }}</span>
+                        <h2>{{ $item->judul }}</h2>
+                    </div>
+                    <span class="badge">Oleh {{ $item->admin->name }}</span>
                 </div>
-                <span class="badge">Oleh {{ $item->admin->name }}</span>
-            </div>
-            <p>{{ $item->isi }}</p>
-            @if ($item->media_path && $item->media_mime_type)
-                @include('partials.pengumuman-media', ['item' => $item])
-            @endif
+                <p>{{ $item->isi }}</p>
+            </a>
             <div class="actions">
                 <a class="button button--outline" href="{{ route('admin.pengumuman.edit', $item) }}">Edit</a>
                 <form action="{{ route('admin.pengumuman.destroy', $item) }}" method="POST">
@@ -33,7 +36,7 @@
                     <button class="button--danger" type="submit">Hapus</button>
                 </form>
             </div>
-        </article>
+        </div>
     @empty
         <div class="empty-state">Belum ada pengumuman. Buat informasi pertama untuk peserta.</div>
     @endforelse

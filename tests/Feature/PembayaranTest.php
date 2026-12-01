@@ -314,6 +314,86 @@ test('perintah terjadwal menandai pendaftaran kedaluwarsa setelah batas waktu', 
     ]);
 });
 
+test('perintah otomatis menolak pembayaran yang belum memiliki bukti setelah jadwal selesai', function () {
+    $waktuJadwalSelesai = now('Asia/Jakarta')->subMinute();
+    $this->jadwal->update([
+        'tanggal' => $waktuJadwalSelesai->toDateString(),
+        'jam_selesai' => $waktuJadwalSelesai->format('H:i:s'),
+    ]);
+
+    $this->artisan('vaksinasi:expire-rejected-payment-registrations')
+        ->assertExitCode(0);
+
+    $pembayaran = $this->pendaftaran->pembayaran()->firstOrFail();
+
+    expect($pembayaran->status_pembayaran)->toBe(Pembayaran::STATUS_DITOLAK)
+        ->and($pembayaran->bukti_pembayaran)->toBeNull()
+        ->and($pembayaran->verified_by)->toBeNull()
+        ->and($pembayaran->alasan_penolakan)
+        ->toContain('jadwal vaksinasi berakhir')
+        ->and($pembayaran->verified_at)->not->toBeNull();
+
+    $this->assertDatabaseHas('pendaftaran_vaksinasi', [
+        'id' => $this->pendaftaran->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_KEDALUWARSA,
+    ]);
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.pembayaran.index'))
+        ->assertOk()
+        ->assertSee(Pembayaran::STATUS_DITOLAK)
+        ->assertSee($pembayaran->alasan_penolakan)
+        ->assertSee('Batas waktu unggah ulang telah lewat');
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pembayaran.index'))
+        ->assertOk()
+        ->assertSee('Bukti tidak dikirim')
+        ->assertDontSee(route('admin.pembayaran.bukti', $pembayaran));
+
+    $this->artisan('vaksinasi:expire-rejected-payment-registrations')
+        ->assertExitCode(0);
+
+    $this->assertDatabaseCount('pembayaran', 1);
+});
+
+test('pembayaran yang sudah memiliki bukti tidak otomatis ditolak setelah jadwal selesai', function () {
+    $waktuJadwalSelesai = now('Asia/Jakarta')->subMinute();
+    $this->jadwal->update([
+        'tanggal' => $waktuJadwalSelesai->toDateString(),
+        'jam_selesai' => $waktuJadwalSelesai->format('H:i:s'),
+    ]);
+
+    $pembayaran = $this->pendaftaran->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/sudah-dikirim.pdf',
+        'status_pembayaran' => Pembayaran::STATUS_PENDING,
+    ]);
+
+    $this->artisan('vaksinasi:expire-rejected-payment-registrations')
+        ->assertExitCode(0);
+
+    expect($pembayaran->fresh()->status_pembayaran)
+        ->toBe(Pembayaran::STATUS_PENDING);
+    expect($this->pendaftaran->fresh()->status_pendaftaran)
+        ->toBe(PendaftaranVaksinasi::STATUS_DITERIMA);
+});
+
+test('pembayaran yang belum diunggah tetap menunggu sebelum jadwal selesai', function () {
+    $waktuJadwalSelesai = now('Asia/Jakarta')->addHour();
+    $this->jadwal->update([
+        'tanggal' => $waktuJadwalSelesai->toDateString(),
+        'jam_selesai' => $waktuJadwalSelesai->format('H:i:s'),
+    ]);
+
+    $this->artisan('vaksinasi:expire-rejected-payment-registrations')
+        ->assertExitCode(0);
+
+    $this->assertDatabaseCount('pembayaran', 0);
+    expect($this->pendaftaran->fresh()->status_pendaftaran)
+        ->toBe(PendaftaranVaksinasi::STATUS_DITERIMA);
+});
+
 test('admin dapat mengunduh bukti secara terproteksi dan menerima pembayaran', function () {
     Storage::disk('local')->put('bukti-pembayaran/receipt.pdf', 'bukti pengujian');
 

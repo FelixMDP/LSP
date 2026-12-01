@@ -8,7 +8,9 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
-Schedule::command('vaksinasi:expire-rejected-payment-registrations')->everyMinute();
+Schedule::command('vaksinasi:expire-rejected-payment-registrations')
+    ->everyMinute()
+    ->withoutOverlapping();
 Schedule::command('vaksinasi:generate-daily-schedule')
     ->dailyAt('00:05')
     ->timezone('Asia/Jakarta')

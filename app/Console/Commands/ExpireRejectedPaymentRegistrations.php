@@ -9,7 +9,7 @@ class ExpireRejectedPaymentRegistrations extends Command
 {
     protected $signature = 'vaksinasi:expire-rejected-payment-registrations';
 
-    protected $description = 'Expire registrations whose rejected payments were not re-uploaded within one hour.';
+    protected $description = 'Reject unpaid payments after their vaccination schedule ends and expire registrations past payment deadlines.';
 
     public function handle(): int
     {

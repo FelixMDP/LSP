@@ -14,7 +14,7 @@ class JadwalPublikController extends Controller
 
         $jadwal = JadwalVaksinasi::query()
             ->withCount('pendaftaranAktif')
-            ->whereDate('tanggal', '>=', today())
+            ->belumLewat()
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->paginate(10)

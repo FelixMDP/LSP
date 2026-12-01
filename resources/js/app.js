@@ -154,40 +154,6 @@ document.querySelectorAll('[data-slide-carousel]').forEach((carousel) => {
     });
 });
 
-document.querySelectorAll('dialog[data-announcement-dialog]').forEach((dialog) => {
-    dialog.addEventListener('click', (event) => {
-        if (event.target === dialog) {
-            dialog.close();
-        }
-    });
-
-    dialog.addEventListener('close', () => {
-        dialog.querySelectorAll('video').forEach((video) => {
-            video.pause();
-        });
-    });
-});
-
-document.addEventListener('click', (event) => {
-    if (!(event.target instanceof Element)) {
-        return;
-    }
-
-    const trigger = event.target.closest('a[data-announcement-open]');
-
-    if (!(trigger instanceof HTMLAnchorElement)) {
-        return;
-    }
-
-    const dialogId = trigger.dataset.announcementOpen;
-    const dialog = dialogId ? document.getElementById(dialogId) : null;
-
-    if (dialog instanceof HTMLDialogElement && !dialog.open) {
-        event.preventDefault();
-        dialog.showModal();
-    }
-});
-
 document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) {
         return;

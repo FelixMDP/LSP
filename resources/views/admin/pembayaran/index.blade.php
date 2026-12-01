@@ -45,7 +45,11 @@
                             </td>
                             <td>
                                 <div class="stack">
-                                    <a href="{{ route('admin.pembayaran.bukti', $item) }}">Unduh bukti</a>
+                                    @if ($item->bukti_pembayaran)
+                                        <a href="{{ route('admin.pembayaran.bukti', $item) }}">Unduh bukti</a>
+                                    @else
+                                        <span class="muted">Bukti tidak dikirim</span>
+                                    @endif
                                     @if ($item->status_pembayaran === \App\Models\Pembayaran::STATUS_PENDING)
                                         <form action="{{ route('admin.pembayaran.terima', $item) }}" method="POST">
                                             @csrf

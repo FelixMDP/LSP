@@ -43,6 +43,10 @@ Route::get('/', function () {
 })->name('home');
 Route::get('/jadwal', [JadwalPublikController::class, 'index'])
     ->name('jadwal.publik');
+Route::get('/pengumuman/{pengumuman}', [
+    PengumumanPesertaController::class,
+    'show',
+])->name('pengumuman.show');
 
 // ======================================
 // AUTENTIKASI

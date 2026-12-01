@@ -36,7 +36,7 @@ class PendaftaranVaksinasiController extends Controller
                     ->where('user_id', $userId)
                     ->where('status_pendaftaran', '!=', PendaftaranVaksinasi::STATUS_KEDALUWARSA),
             ])
-            ->whereDate('tanggal', '>=', today())
+            ->belumLewat()
             ->orderBy('tanggal')
             ->orderBy('jam_mulai')
             ->paginate(10)
@@ -86,7 +86,7 @@ class PendaftaranVaksinasiController extends Controller
                     ]);
                 }
 
-                if ($jadwal->tanggal->lt(today())) {
+                if ($jadwal->hasEnded(now('Asia/Jakarta'))) {
                     throw ValidationException::withMessages([
                         'jadwal_id' => 'Jadwal vaksinasi tersebut sudah lewat.',
                     ]);

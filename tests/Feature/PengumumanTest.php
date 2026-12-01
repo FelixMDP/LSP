@@ -153,7 +153,7 @@ test('peserta dapat melihat daftar pengumuman dan kontennya di-escape', function
         ->assertDontSee('<script>alert(1)</script>', false);
 });
 
-test('peserta membuka pengumuman lewat popup dan memiliki halaman detail sebagai fallback', function () {
+test('kartu pengumuman peserta membuka halaman detail secara langsung', function () {
     $mediaPath = 'pengumuman/info-vaksin.png';
     Storage::disk('public')->put($mediaPath, 'gambar');
     $pengumuman = Pengumuman::query()->create([
@@ -169,8 +169,9 @@ test('peserta membuka pengumuman lewat popup dan memiliki halaman detail sebagai
         ->get(route('peserta.pengumuman.index'))
         ->assertOk()
         ->assertSee($detailUrl)
-        ->assertSee('data-announcement-open="announcement-detail-'.$pengumuman->id.'"', false)
-        ->assertSee('<dialog', false);
+        ->assertSee('class="content-card announcement-card-link"', false)
+        ->assertDontSee('data-announcement-open', false)
+        ->assertDontSee('<dialog', false);
 
     $this->get($detailUrl)
         ->assertOk()
@@ -178,6 +179,21 @@ test('peserta membuka pengumuman lewat popup dan memiliki halaman detail sebagai
         ->assertSee('Informasi vaksin terbaru')
         ->assertSee('Silakan membaca informasi berikut.')
         ->assertSee('src="/storage/'.$mediaPath.'"', false);
+});
+
+test('pengumuman publik membuka halaman detail tanpa login', function () {
+    $pengumuman = Pengumuman::query()->create([
+        'admin_id' => $this->admin->id,
+        'judul' => 'Informasi publik vaksin',
+        'isi' => 'Detail pengumuman dapat dibaca tanpa login.',
+    ]);
+
+    $this->get(route('pengumuman.show', $pengumuman))
+        ->assertOk()
+        ->assertSee('announcement-detail-page', false)
+        ->assertSee('Informasi publik vaksin')
+        ->assertSee('Detail pengumuman dapat dibaca tanpa login.')
+        ->assertSee(route('home'));
 });
 
 test('dashboard peserta menampilkan pengumuman terbaru dan tautan ke daftar lengkap', function () {
@@ -209,8 +225,8 @@ test('dashboard peserta menampilkan pengumuman terbaru dan tautan ke daftar leng
         ->assertSee('Pengumuman untuk Anda')
         ->assertSee('Pengumuman terbaru')
         ->assertSee(route('peserta.pengumuman.show', $pengumumanTerbaru))
-        ->assertSee('data-announcement-open=', false)
-        ->assertSee('<dialog', false)
+        ->assertDontSee('data-announcement-open', false)
+        ->assertDontSee('<dialog', false)
         ->assertSee('data-dashboard-date')
         ->assertDontSee('data-dashboard-greeting')
         ->assertDontSee('dashboard-hero')
@@ -238,7 +254,7 @@ test('beranda publik menampilkan pengumuman terbaru tanpa login', function () {
     $pengumumanLama->created_at = now()->subDays(3);
     $pengumumanLama->save();
 
-    Pengumuman::query()->create([
+    $pengumumanTerbaru = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Info vaksinasi terbaru',
         'isi' => 'Periksa jadwal sebelum datang ke lokasi.',
@@ -259,11 +275,12 @@ test('beranda publik menampilkan pengumuman terbaru tanpa login', function () {
         ->assertSee('Berita seputar imunisasi dan penyakit')
         ->assertSee('Kemenkes soroti risiko KLB campak')
         ->assertDontSee('Berita publik lama')
+        ->assertSee(route('pengumuman.show', $pengumumanTerbaru))
         ->assertSee('Persiapkan vaksinasi dengan nyaman');
 });
 
 test('dashboard admin menampilkan ringkasan pengumuman terbaru', function () {
-    Pengumuman::query()->create([
+    $pengumuman = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Pengumuman untuk dashboard admin',
         'isi' => 'Ringkasan informasi terbaru.',
@@ -280,8 +297,24 @@ test('dashboard admin menampilkan ringkasan pengumuman terbaru', function () {
         ->assertDontSee('dashboard-hero__greeting-mark')
         ->assertDontSee('✦')
         ->assertSee('Pengumuman untuk dashboard admin')
+        ->assertSee(route('pengumuman.show', $pengumuman))
         ->assertSee(route('admin.pengumuman.index'))
         ->assertDontSee('data-history-back');
+});
+
+test('kartu pengumuman admin membuka detail dan aksi edit hapus tetap tersedia', function () {
+    $pengumuman = Pengumuman::query()->create([
+        'admin_id' => $this->admin->id,
+        'judul' => 'Pengumuman dari halaman admin',
+        'isi' => 'Informasi yang diumumkan.',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pengumuman.index'))
+        ->assertOk()
+        ->assertSee(route('pengumuman.show', $pengumuman))
+        ->assertSee(route('admin.pengumuman.edit', $pengumuman))
+        ->assertSee(route('admin.pengumuman.destroy', $pengumuman));
 });
 
 test('dashboard peserta menampilkan berita harian yang sudah tersimpan', function () {

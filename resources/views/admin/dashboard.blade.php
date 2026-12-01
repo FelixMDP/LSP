@@ -70,9 +70,15 @@
             <div class="announcement-grid">
                 @foreach ($pengumuman as $item)
                     <article class="announcement-preview">
-                        <span class="announcement-date">{{ $item->created_at->format('d M Y') }}</span>
-                        <h3>{{ $item->judul }}</h3>
-                        <p>{{ \Illuminate\Support\Str::limit($item->isi, 130) }}</p>
+                        <a
+                            class="announcement-preview__link"
+                            href="{{ route('pengumuman.show', $item) }}"
+                            aria-label="Buka pengumuman: {{ $item->judul }}"
+                        >
+                            <span class="announcement-date">{{ $item->created_at->format('d M Y') }}</span>
+                            <h3>{{ $item->judul }}</h3>
+                            <p>{{ \Illuminate\Support\Str::limit($item->isi, 130) }}</p>
+                        </a>
                         <a class="text-link" href="{{ route('admin.pengumuman.edit', $item) }}">Perbarui informasi <span aria-hidden="true">→</span></a>
                     </article>
                 @endforeach

@@ -249,6 +249,29 @@ test('jadwal yang sudah lewat tidak ditampilkan dan tidak bisa dipilih', functio
     $this->assertDatabaseCount('pendaftaran_vaksinasi', 0);
 });
 
+test('jadwal hari ini yang waktu selesai sudah lewat tidak ditampilkan dan tidak bisa dipilih', function () {
+    $waktuJadwalSelesai = now('Asia/Jakarta')->subMinute();
+    $jadwalLampau = JadwalVaksinasi::query()->create([
+        'tanggal' => $waktuJadwalSelesai->toDateString(),
+        'jam_mulai' => $waktuJadwalSelesai->copy()->subHour()->format('H:i:s'),
+        'jam_selesai' => $waktuJadwalSelesai->format('H:i:s'),
+        'kuota' => 2,
+    ]);
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.jadwal.index'))
+        ->assertOk()
+        ->assertDontSee('value="'.$jadwalLampau->id.'"', false);
+
+    $this->post(route('peserta.jadwal.store'), [
+        'jadwal_id' => $jadwalLampau->id,
+    ])
+        ->assertRedirect()
+        ->assertSessionHasErrors('jadwal_id');
+
+    $this->assertDatabaseCount('pendaftaran_vaksinasi', 0);
+});
+
 test('akun peserta yang belum diterima tidak dapat membuka fitur jadwal', function () {
     $this->peserta->update(['status_akun' => 'pending']);
 

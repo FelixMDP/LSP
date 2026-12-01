@@ -27,23 +27,17 @@
                     @foreach ($pengumuman as $item)
                         <article class="announcement-preview" data-announcement-slide>
                             <a
-                                class="announcement-date"
+                                class="announcement-preview__link"
                                 href="{{ route('peserta.pengumuman.show', $item) }}"
-                                data-announcement-open="announcement-detail-{{ $item->id }}"
-                                aria-haspopup="dialog"
-                                aria-label="Lihat detail pengumuman {{ $item->judul }}"
-                            >{{ $item->created_at->format('d M Y') }}</a>
-                            <h3>
-                                <a
-                                    class="announcement-detail-link"
-                                    href="{{ route('peserta.pengumuman.show', $item) }}"
-                                    data-announcement-open="announcement-detail-{{ $item->id }}"
-                                    aria-haspopup="dialog"
-                                >{{ $item->judul }}</a>
-                            </h3>
-                            <p>{{ \Illuminate\Support\Str::limit($item->isi, 180) }}</p>
-                            <span class="announcement-author">Dari {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
-                            @include('partials.announcement-detail-dialog', ['item' => $item])
+                                aria-label="Buka pengumuman: {{ $item->judul }}"
+                            >
+                                <span class="announcement-date">{{ $item->created_at->format('d M Y') }}</span>
+                                <h3>
+                                    {{ $item->judul }}
+                                </h3>
+                                <p>{{ \Illuminate\Support\Str::limit($item->isi, 180) }}</p>
+                                <span class="announcement-author">Dari {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
+                            </a>
                         </article>
                     @endforeach
                 </div>
