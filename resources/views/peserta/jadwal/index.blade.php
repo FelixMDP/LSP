@@ -11,6 +11,15 @@
         </div>
     </div>
 
+    @if ($pendaftaranAktif)
+        <div class="empty-state">
+            Anda sudah memiliki pendaftaran aktif untuk jadwal
+            {{ $pendaftaranAktif->jadwal?->tanggal?->format('d-m-Y') ?? 'yang dipilih' }}.
+            Anda hanya dapat memiliki satu pendaftaran aktif. Pendaftaran jadwal lain dapat dilakukan setelah
+            pendaftaran ini ditolak atau kedaluwarsa.
+        </div>
+    @endif
+
     @if ($jadwal->isEmpty())
         <div class="empty-state">Belum ada jadwal vaksinasi mendatang.</div>
     @else
@@ -35,7 +44,9 @@
                             <td>{{ substr($item->jam_mulai, 0, 5) }}-{{ substr($item->jam_selesai, 0, 5) }}</td>
                             <td>{{ $sisaKuota }} dari {{ $item->kuota }}</td>
                             <td>
-                                @if ($item->sudah_mendaftar)
+                                @if ($pendaftaranAktif)
+                                    <span class="badge badge--muted">Selesaikan pendaftaran aktif dahulu</span>
+                                @elseif ($item->sudah_mendaftar)
                                     <span class="badge">Sudah mendaftar</span>
                                 @elseif ($sisaKuota === 0)
                                     <span class="badge badge--muted">Kuota penuh</span>

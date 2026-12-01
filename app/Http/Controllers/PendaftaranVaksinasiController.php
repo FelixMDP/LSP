@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\JadwalVaksinasi;
 use App\Models\PendaftaranVaksinasi;
+use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
@@ -19,6 +20,14 @@ class PendaftaranVaksinasiController extends Controller
         PendaftaranVaksinasi::expireRejectedPaymentRegistrations();
 
         $userId = $request->user()->getAuthIdentifier();
+        $pendaftaranAktif = $request->user()
+            ->pendaftaranVaksinasi()
+            ->with('jadwal')
+            ->whereIn('status_pendaftaran', [
+                PendaftaranVaksinasi::STATUS_PENDING,
+                PendaftaranVaksinasi::STATUS_DITERIMA,
+            ])
+            ->first();
 
         $jadwal = JadwalVaksinasi::query()
             ->withCount('pendaftaranAktif')
@@ -33,7 +42,7 @@ class PendaftaranVaksinasiController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        return view('peserta.jadwal.index', compact('jadwal'));
+        return view('peserta.jadwal.index', compact('jadwal', 'pendaftaranAktif'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -48,6 +57,22 @@ class PendaftaranVaksinasiController extends Controller
 
         try {
             DB::transaction(function () use ($validated, $userId): void {
+                User::query()
+                    ->lockForUpdate()
+                    ->findOrFail($userId);
+
+                if (PendaftaranVaksinasi::query()
+                    ->where('user_id', $userId)
+                    ->whereIn('status_pendaftaran', [
+                        PendaftaranVaksinasi::STATUS_PENDING,
+                        PendaftaranVaksinasi::STATUS_DITERIMA,
+                    ])
+                    ->exists()) {
+                    throw ValidationException::withMessages([
+                        'jadwal_id' => 'Anda sudah memiliki pendaftaran vaksinasi aktif. Selesaikan pendaftaran tersebut sebelum memilih jadwal lain.',
+                    ]);
+                }
+
                 $jadwal = JadwalVaksinasi::query()
                     ->lockForUpdate()
                     ->findOrFail($validated['jadwal_id']);
