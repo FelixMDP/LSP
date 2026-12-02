@@ -27,6 +27,7 @@ class PendaftaranVaksinasiController extends Controller
                 PendaftaranVaksinasi::STATUS_PENDING,
                 PendaftaranVaksinasi::STATUS_DITERIMA,
             ])
+            ->whereHas('jadwal', fn (Builder $query) => $query->belumLewat())
             ->first();
 
         $jadwal = JadwalVaksinasi::query()
@@ -70,6 +71,7 @@ class PendaftaranVaksinasiController extends Controller
                         PendaftaranVaksinasi::STATUS_PENDING,
                         PendaftaranVaksinasi::STATUS_DITERIMA,
                     ])
+                    ->whereHas('jadwal', fn (Builder $query) => $query->belumLewat())
                     ->exists()) {
                     throw ValidationException::withMessages([
                         'jadwal_id' => 'Anda sudah memiliki pendaftaran vaksinasi aktif. Selesaikan pendaftaran tersebut sebelum memilih jadwal lain.',

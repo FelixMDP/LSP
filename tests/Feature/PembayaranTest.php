@@ -46,7 +46,11 @@ test('peserta melihat nominal pembayaran yang dikonfigurasi dan statusnya', func
         ->assertSee('Bank Simulasi')
         ->assertSee('8241 6037 9152 4086')
         ->assertSee('Jangan melakukan transfer uang sungguhan')
-        ->assertSee('belum dikirim');
+        ->assertSee('belum dikirim')
+        ->assertSee('class="table-wrap payment-history-table"', false)
+        ->assertSee('<th>Jadwal</th>', false)
+        ->assertSee('<th>Status pembayaran</th>', false)
+        ->assertSee('<th>Tindakan</th>', false);
 });
 
 test('riwayat pembayaran peserta dipaginasi sepuluh pendaftaran per halaman', function () {

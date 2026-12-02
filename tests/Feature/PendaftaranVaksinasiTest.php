@@ -116,6 +116,58 @@ test('peserta dapat mendaftar ulang pada jadwal yang sama setelah pendaftaran di
     $this->assertDatabaseCount('pendaftaran_vaksinasi', 2);
 });
 
+test('pendaftaran aktif pada jadwal yang sudah lewat tidak menghalangi pendaftaran baru', function () {
+    $jadwalPendingLama = JadwalVaksinasi::query()->create([
+        'tanggal' => today()->subDays(5),
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '12:00:00',
+        'kuota' => 2,
+    ]);
+    $jadwalDiterimaLama = JadwalVaksinasi::query()->create([
+        'tanggal' => today()->subDays(4),
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '12:00:00',
+        'kuota' => 2,
+    ]);
+
+    $jadwalPendingLama->pendaftaran()->create([
+        'user_id' => $this->peserta->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+    ]);
+    $pendaftaranDiterimaLama = $jadwalDiterimaLama->pendaftaran()->create([
+        'user_id' => $this->peserta->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITERIMA,
+    ]);
+    $pendaftaranDiterimaLama->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/belum-diverifikasi.pdf',
+        'status_pembayaran' => 'pending',
+    ]);
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.jadwal.index'))
+        ->assertOk()
+        ->assertDontSee('Anda sudah memiliki pendaftaran aktif')
+        ->assertSee('Pilih jadwal');
+
+    $this->post(route('peserta.jadwal.store'), [
+        'jadwal_id' => $this->jadwal->id,
+    ])
+        ->assertRedirect(route('peserta.jadwal.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseCount('pendaftaran_vaksinasi', 3);
+    $this->assertDatabaseHas('pendaftaran_vaksinasi', [
+        'id' => $pendaftaranDiterimaLama->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITERIMA,
+    ]);
+    $this->assertDatabaseHas('pendaftaran_vaksinasi', [
+        'user_id' => $this->peserta->id,
+        'jadwal_id' => $this->jadwal->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+    ]);
+});
+
 test('peserta tidak dapat memiliki pendaftaran aktif pada dua jadwal berbeda', function () {
     $jadwalLain = JadwalVaksinasi::query()->create([
         'tanggal' => today()->addDays(3),
