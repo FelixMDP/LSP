@@ -34,7 +34,10 @@ class PendaftaranVaksinasiController extends Controller
             ->withExists([
                 'pendaftaran as sudah_mendaftar' => fn (Builder $query) => $query
                     ->where('user_id', $userId)
-                    ->where('status_pendaftaran', '!=', PendaftaranVaksinasi::STATUS_KEDALUWARSA),
+                    ->whereIn('status_pendaftaran', [
+                        PendaftaranVaksinasi::STATUS_PENDING,
+                        PendaftaranVaksinasi::STATUS_DITERIMA,
+                    ]),
             ])
             ->belumLewat()
             ->orderBy('tanggal')
@@ -79,7 +82,10 @@ class PendaftaranVaksinasiController extends Controller
 
                 if ($jadwal->pendaftaran()
                     ->where('user_id', $userId)
-                    ->where('status_pendaftaran', '!=', PendaftaranVaksinasi::STATUS_KEDALUWARSA)
+                    ->whereIn('status_pendaftaran', [
+                        PendaftaranVaksinasi::STATUS_PENDING,
+                        PendaftaranVaksinasi::STATUS_DITERIMA,
+                    ])
                     ->exists()) {
                     throw ValidationException::withMessages([
                         'jadwal_id' => 'Anda sudah terdaftar pada jadwal ini.',

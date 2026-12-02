@@ -83,6 +83,39 @@ test('peserta tidak dapat mendaftar dua kali pada jadwal yang sama', function ()
     $this->assertDatabaseCount('pendaftaran_vaksinasi', 1);
 });
 
+test('peserta dapat mendaftar ulang pada jadwal yang sama setelah pendaftaran ditolak', function () {
+    $this->jadwal->pendaftaran()->create([
+        'user_id' => $this->peserta->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITOLAK,
+        'alasan_penolakan' => 'Silakan pilih jadwal kembali.',
+    ]);
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.jadwal.index'))
+        ->assertOk()
+        ->assertSee('value="'.$this->jadwal->id.'"', false)
+        ->assertSee('Pilih jadwal')
+        ->assertDontSee('Sudah mendaftar');
+
+    $this->post(route('peserta.jadwal.store'), [
+        'jadwal_id' => $this->jadwal->id,
+    ])
+        ->assertRedirect(route('peserta.jadwal.index'))
+        ->assertSessionHas('success');
+
+    $this->assertDatabaseHas('pendaftaran_vaksinasi', [
+        'user_id' => $this->peserta->id,
+        'jadwal_id' => $this->jadwal->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITOLAK,
+    ]);
+    $this->assertDatabaseHas('pendaftaran_vaksinasi', [
+        'user_id' => $this->peserta->id,
+        'jadwal_id' => $this->jadwal->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+    ]);
+    $this->assertDatabaseCount('pendaftaran_vaksinasi', 2);
+});
+
 test('peserta tidak dapat memiliki pendaftaran aktif pada dua jadwal berbeda', function () {
     $jadwalLain = JadwalVaksinasi::query()->create([
         'tanggal' => today()->addDays(3),
