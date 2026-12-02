@@ -79,6 +79,11 @@
                             <h3>{{ $item->judul }}</h3>
                             <p>{{ \Illuminate\Support\Str::limit($item->isi, 130) }}</p>
                         </a>
+                        @if ($item->media_path && $item->media_mime_type)
+                            <div class="announcement-preview__media">
+                                @include('partials.pengumuman-media', ['item' => $item])
+                            </div>
+                        @endif
                         <a class="text-link" href="{{ route('admin.pengumuman.edit', $item) }}">Perbarui informasi <span aria-hidden="true">→</span></a>
                     </article>
                 @endforeach

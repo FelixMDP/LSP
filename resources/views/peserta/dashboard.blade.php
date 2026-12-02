@@ -38,6 +38,11 @@
                                 <p>{{ \Illuminate\Support\Str::limit($item->isi, 180) }}</p>
                                 <span class="announcement-author">Dari {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
                             </a>
+                            @if ($item->media_path && $item->media_mime_type)
+                                <div class="announcement-preview__media">
+                                    @include('partials.pengumuman-media', ['item' => $item])
+                                </div>
+                            @endif
                         </article>
                     @endforeach
                 </div>

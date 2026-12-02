@@ -23,7 +23,8 @@ class PembayaranController extends Controller
             ->pendaftaranVaksinasi()
             ->with(['jadwal', 'pembayaran'])
             ->latest()
-            ->get();
+            ->paginate(10)
+            ->withQueryString();
 
         return view('peserta.pembayaran.index', [
             'pendaftaran' => $pendaftaran,

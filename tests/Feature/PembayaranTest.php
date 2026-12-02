@@ -49,6 +49,49 @@ test('peserta melihat nominal pembayaran yang dikonfigurasi dan statusnya', func
         ->assertSee('belum dikirim');
 });
 
+test('riwayat pembayaran peserta dipaginasi sepuluh pendaftaran per halaman', function () {
+    $tanggalPendaftaranLama = today()->addDays(30);
+    $pendaftaranLama = JadwalVaksinasi::query()->create([
+        'tanggal' => $tanggalPendaftaranLama,
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '12:00:00',
+        'kuota' => 10,
+    ])->pendaftaran()->create([
+        'user_id' => $this->peserta->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+    ]);
+    $pendaftaranLama->forceFill([
+        'created_at' => now()->subDays(2),
+    ])->save();
+
+    foreach (range(1, 9) as $nomor) {
+        $tanggal = today()->addDays($nomor + 30);
+        $jadwal = JadwalVaksinasi::query()->create([
+            'tanggal' => $tanggal,
+            'jam_mulai' => '08:00:00',
+            'jam_selesai' => '12:00:00',
+            'kuota' => 10,
+        ]);
+        $pendaftaran = $jadwal->pendaftaran()->create([
+            'user_id' => $this->peserta->id,
+            'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+        ]);
+        $pendaftaran->forceFill([
+            'created_at' => now()->subHours($nomor),
+        ])->save();
+    }
+
+    $this->actingAs($this->peserta)
+        ->get(route('peserta.pembayaran.index'))
+        ->assertOk()
+        ->assertDontSee($tanggalPendaftaranLama->format('d-m-Y'))
+        ->assertSee(route('peserta.pembayaran.index', ['page' => 2]));
+
+    $this->get(route('peserta.pembayaran.index', ['page' => 2]))
+        ->assertOk()
+        ->assertSee($tanggalPendaftaranLama->format('d-m-Y'));
+});
+
 test('peserta dapat mengunggah bukti dan nominal berasal dari konfigurasi server', function () {
     $this->actingAs($this->peserta)
         ->post(route('peserta.pembayaran.store', $this->pendaftaran), [
@@ -485,4 +528,84 @@ test('admin dapat melihat daftar pembayaran yang masuk', function () {
         ->assertSee($this->peserta->name)
         ->assertSee('500.000')
         ->assertSee('Unduh bukti');
+});
+
+test('admin dapat mencari pembayaran berdasarkan nomor telepon peserta', function () {
+    $this->peserta->profilPeserta()->create([
+        'nik' => '1111111111111111',
+        'no_telepon' => '081234567890',
+        'alamat' => 'Alamat peserta',
+    ]);
+    $this->pendaftaran->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/receipt.pdf',
+        'status_pembayaran' => Pembayaran::STATUS_PENDING,
+    ]);
+
+    $pesertaLain = User::factory()->create([
+        'name' => 'Peserta Lain',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+    ]);
+    $pesertaLain->profilPeserta()->create([
+        'nik' => '2222222222222222',
+        'no_telepon' => '081234567891',
+        'alamat' => 'Alamat peserta lain',
+    ]);
+    $pendaftaranLain = $this->jadwal->pendaftaran()->create([
+        'user_id' => $pesertaLain->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITERIMA,
+    ]);
+    $pendaftaranLain->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/receipt-lain.pdf',
+        'status_pembayaran' => Pembayaran::STATUS_PENDING,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pembayaran.index', ['search' => '081234567890']))
+        ->assertOk()
+        ->assertSee($this->peserta->name)
+        ->assertSee('value="081234567890"', false)
+        ->assertDontSee($pesertaLain->name);
+});
+
+test('admin dapat memfilter dan melihat riwayat pembayaran berdasarkan status', function () {
+    $pembayaranDiterima = $this->pendaftaran->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/diterima.pdf',
+        'status_pembayaran' => Pembayaran::STATUS_DITERIMA,
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+
+    $pesertaDitolak = User::factory()->create([
+        'name' => 'Peserta Pembayaran Ditolak',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+    ]);
+    $pendaftaranDitolak = $this->jadwal->pendaftaran()->create([
+        'user_id' => $pesertaDitolak->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITERIMA,
+    ]);
+    $pendaftaranDitolak->pembayaran()->create([
+        'jumlah_pembayaran' => 500000,
+        'bukti_pembayaran' => 'bukti-pembayaran/ditolak.pdf',
+        'status_pembayaran' => Pembayaran::STATUS_DITOLAK,
+        'alasan_penolakan' => 'Bukti tidak terbaca.',
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pembayaran.index', ['status' => 'diterima']))
+        ->assertOk()
+        ->assertSee($this->peserta->name)
+        ->assertSee($pembayaranDiterima->status_pembayaran)
+        ->assertDontSee($pesertaDitolak->name);
+
+    $this->get(route('admin.pembayaran.index', ['status' => 'semua']))
+        ->assertOk()
+        ->assertSee($pesertaDitolak->name)
+        ->assertSee('Bukti tidak terbaca.');
 });

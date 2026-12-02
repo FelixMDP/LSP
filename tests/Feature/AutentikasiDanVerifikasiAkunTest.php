@@ -351,6 +351,11 @@ test('daftar verifikasi akun membatasi hasil menjadi sepuluh per halaman', funct
         ->assertSee('Peserta Halaman 01');
 
     expect(substr_count($pageDua->getContent(), 'data-table-row'))->toBe(3);
+
+    $this->get(route('admin.verifikasi-akun.index', ['search' => 'Peserta Halaman']))
+        ->assertOk()
+        ->assertSee('search=Peserta')
+        ->assertSee('page=2');
 });
 
 test('admin dapat menerima pendaftaran akun dan sistem mencatat verifikator', function () {
@@ -409,4 +414,56 @@ test('akun yang sudah diverifikasi tidak dapat diproses kembali', function () {
     $this->actingAs($this->admin)
         ->post(route('admin.verifikasi-akun.terima', $this->peserta))
         ->assertNotFound();
+});
+
+test('admin dapat mencari akun peserta berdasarkan NIK tanpa menampilkan yang tidak cocok', function () {
+    $pesertaLain = User::factory()->create([
+        'name' => 'Peserta Lain',
+        'role' => 'peserta',
+        'status_akun' => 'pending',
+    ]);
+    $pesertaLain->profilPeserta()->create([
+        'nik' => '2222222222222222',
+        'no_telepon' => '081234567891',
+        'alamat' => 'Alamat peserta lain',
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.verifikasi-akun.index', ['search' => '1111111111111111']))
+        ->assertOk()
+        ->assertSee($this->peserta->name)
+        ->assertSee('value="1111111111111111"', false)
+        ->assertDontSee($pesertaLain->name);
+});
+
+test('admin dapat melihat riwayat akun diterima dan ditolak melalui filter status', function () {
+    $pesertaDiterima = User::factory()->create([
+        'name' => 'Peserta Diterima',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+    $pesertaDitolak = User::factory()->create([
+        'name' => 'Peserta Ditolak',
+        'role' => 'peserta',
+        'status_akun' => 'ditolak',
+        'alasan_penolakan' => 'Dokumen belum lengkap.',
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.verifikasi-akun.index', ['status' => 'diterima']))
+        ->assertOk()
+        ->assertSee($pesertaDiterima->name)
+        ->assertDontSee($this->peserta->name)
+        ->assertDontSee($pesertaDitolak->name);
+
+    $this->get(route('admin.verifikasi-akun.index', ['status' => 'semua']))
+        ->assertOk()
+        ->assertSee($this->peserta->name)
+        ->assertSee($pesertaDiterima->name)
+        ->assertSee($pesertaDitolak->name)
+        ->assertSee('Dokumen belum lengkap.');
 });

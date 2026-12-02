@@ -169,7 +169,8 @@ test('kartu pengumuman peserta membuka halaman detail secara langsung', function
         ->get(route('peserta.pengumuman.index'))
         ->assertOk()
         ->assertSee($detailUrl)
-        ->assertSee('class="content-card announcement-card-link"', false)
+        ->assertSee('class="content-card announcement-card"', false)
+        ->assertSee('src="/storage/'.$mediaPath.'"', false)
         ->assertDontSee('data-announcement-open', false)
         ->assertDontSee('<dialog', false);
 
@@ -303,18 +304,28 @@ test('dashboard admin menampilkan ringkasan pengumuman terbaru', function () {
 });
 
 test('kartu pengumuman admin membuka detail dan aksi edit hapus tetap tersedia', function () {
+    $mediaPath = 'pengumuman/preview-video.webm';
+    Storage::disk('public')->put($mediaPath, 'video');
     $pengumuman = Pengumuman::query()->create([
         'admin_id' => $this->admin->id,
         'judul' => 'Pengumuman dari halaman admin',
         'isi' => 'Informasi yang diumumkan.',
+        'media_path' => $mediaPath,
+        'media_mime_type' => 'video/webm',
     ]);
 
     $this->actingAs($this->admin)
         ->get(route('admin.pengumuman.index'))
         ->assertOk()
+        ->assertSee('<table class="announcement-admin-table">', false)
+        ->assertSee('>Media<', false)
+        ->assertSee('>Aksi<', false)
         ->assertSee(route('pengumuman.show', $pengumuman))
         ->assertSee(route('admin.pengumuman.edit', $pengumuman))
-        ->assertSee(route('admin.pengumuman.destroy', $pengumuman));
+        ->assertSee(route('admin.pengumuman.destroy', $pengumuman))
+        ->assertSee('<video controls preload="metadata" playsinline>', false)
+        ->assertSee('type="video/webm"', false)
+        ->assertDontSee('autoplay', false);
 });
 
 test('dashboard peserta menampilkan berita harian yang sudah tersimpan', function () {

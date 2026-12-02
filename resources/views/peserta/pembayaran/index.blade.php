@@ -108,4 +108,6 @@
     @empty
         <div class="empty-state">Belum ada pendaftaran vaksinasi. Pilih jadwal terlebih dahulu.</div>
     @endforelse
+
+    <div class="pagination-wrap">{{ $pendaftaran->links() }}</div>
 @endsection

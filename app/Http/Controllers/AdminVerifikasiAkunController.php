@@ -3,22 +3,50 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\View\View;
 
 class AdminVerifikasiAkunController extends Controller
 {
     // Menampilkan daftar akun peserta yang menunggu verifikasi
-    public function index()
+    public function index(Request $request): View
     {
-        $peserta = User::with('profilPeserta')
-            ->where('role', 'peserta')
-            ->where('status_akun', 'pending')
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,diterima,ditolak,semua'],
+        ]);
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? 'pending';
+
+        $query = User::query()
+            ->with(['profilPeserta', 'verifier'])
+            ->where('role', 'peserta');
+
+        if ($status !== 'semua') {
+            $query->where('status_akun', $status);
+        }
+
+        if ($search !== '') {
+            $query->where(function (Builder $query) use ($search): void {
+                $query
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('profilPeserta', function (Builder $profileQuery) use ($search): void {
+                        $profileQuery
+                            ->where('nik', 'like', "%{$search}%")
+                            ->orWhere('no_telepon', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $peserta = $query
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('admin.verifikasi-akun', compact('peserta'));
+        return view('admin.verifikasi-akun', compact('peserta', 'status'));
     }
 
     // Menerima akun peserta

@@ -34,7 +34,7 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 
 ### Informasi publik
 
-- Halaman utama `/` menyediakan satu tombol masuk menuju halaman `/login`. Pada halaman login, pengguna memilih peran admin atau peserta; pendaftaran akun peserta tersedia melalui `/register`.
+- Halaman utama `/` menyediakan satu tombol masuk menuju halaman `/login`; pengguna cukup memasukkan email dan kata sandi, sementara sistem menentukan akses berdasarkan peran akun. Pendaftaran akun peserta tersedia melalui `/register`.
 - Halaman `/jadwal` dapat dibuka tanpa login. Pengunjung dapat melihat tanggal, jam, kuota, dan sisa kuota vaksinasi, tetapi tidak dapat mendaftar dari halaman ini.
 - Rute lama `/login/admin` dan `/login/peserta` tetap tersedia sebagai pengalihan ke halaman login bersama.
 - Beranda menampilkan panduan umum persiapan vaksinasi dan tiga pengumuman terbaru yang dapat dibaca publik.
@@ -46,13 +46,15 @@ Diagram berikut menunjukkan interaksi peserta dan admin pada sistem pendaftaran 
 - Peserta membuat akun dengan nama, email, kata sandi, NIK, nomor telepon, dan alamat.
 - Registrasi membatasi maksimal lima request per menit per alamat IP. Indeks unik email dan NIK tetap menjadi perlindungan utama untuk request bersamaan; benturan ditangani sebagai kesalahan validasi dan transaksi mencegah akun parsial.
 - Akun peserta baru berstatus menunggu verifikasi. Admin menerima atau menolak akun sebelum peserta dapat menggunakan fitur pendaftaran.
-- Admin dan peserta menggunakan satu halaman `/login` lalu memilih peran pada formulir. Pemeriksaan peran melindungi halaman masing-masing.
+- Admin dan peserta menggunakan satu halaman `/login` tanpa pilihan peran pada formulir. Pemeriksaan peran melindungi halaman masing-masing.
 - Akun yang belum disetujui diarahkan ke halaman status akun. Peserta yang belum login atau belum disetujui tidak dapat menggunakan fitur pendaftaran dan pembayaran.
 
 ### Pendaftaran jadwal
 
 - Peserta yang akunnya telah disetujui memilih jadwal yang masih memiliki kuota.
 - Daftar jadwal dan daftar admin dibatasi sepuluh baris per halaman, dengan navigasi halaman dan dukungan geser horizontal untuk tabel berkolom lebar.
+- Admin dapat mencari peserta pada daftar verifikasi akun, pendaftaran, dan pembayaran berdasarkan nama, email, NIK, atau nomor telepon. Hasil pencarian tetap menggunakan pagination.
+- Riwayat akun, pendaftaran, dan pembayaran dapat difilter menurut status; daftar riwayat tetap dipaginasi dan mempertahankan filter saat berpindah halaman.
 - Jadwal baru dibuat otomatis setiap hari pukul 00.05 waktu Jakarta jika tanggal hari tersebut belum memiliki jadwal. Slot bergantian pukul 08.00–12.00 dan 09.00–13.00, masing-masing berkuota 50, termasuk akhir pekan.
 - Admin juga dapat memasukkan jadwal secara manual melalui menu **Jadwal** di dashboard admin dengan mengisi tanggal, jam mulai, jam selesai, dan kuota. Sistem menolak tanggal lampau, waktu selesai yang tidak lebih akhir dari waktu mulai, waktu yang sudah lewat untuk jadwal hari ini, dan slot dengan tanggal serta jam yang sama.
 - Perintah dapat dijalankan manual dengan `php artisan vaksinasi:generate-daily-schedule`. Jika jadwal hari ini sudah ada, perintah tidak membuat duplikat atau mengubah jadwal yang ada.
@@ -175,6 +177,18 @@ Komponen khusus pada aplikasi ini:
     ```
 
     Seeder menambahkan akun admin awal, contoh jadwal vaksinasi, dan berita edukasi awal. Akun admin seeder ditujukan untuk pengembangan lokal; perbarui kredensialnya sebelum deployment.
+
+    Jika database sudah dibuat dan hanya berita kesehatan yang perlu diisi ulang, jalankan:
+
+    ```sh
+    php artisan db:seed --class=BeritaKesehatanSeeder
+    ```
+
+    Untuk menguji pagination admin dengan data contoh tambahan, jalankan seeder berikut hanya pada environment `local` atau `testing`:
+
+    ```sh
+    php artisan db:seed --class=PaginationDemoSeeder
+    ```
 
 7. Bangun aset frontend dan jalankan aplikasi:
 

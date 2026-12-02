@@ -10,5 +10,9 @@
             <source src="{{ $mediaUrl }}" type="{{ $item->media_mime_type }}">
             Browser Anda tidak mendukung pemutaran video.
         </video>
+        <figcaption class="announcement-media__caption">
+            Putar video menggunakan kontrol di atas.
+            <a href="{{ $mediaUrl }}" download>Unduh video</a> jika format tidak didukung browser.
+        </figcaption>
     @endif
 </figure>

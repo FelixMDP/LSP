@@ -11,8 +11,21 @@
         </div>
     </div>
 
+    @include('partials.admin-person-search', [
+        'action' => route('admin.pembayaran.index'),
+        'status' => $status,
+        'statuses' => [
+            'semua' => 'Semua status',
+            'pending' => 'Menunggu verifikasi',
+            'diterima' => 'Diterima',
+            'ditolak' => 'Ditolak',
+        ],
+    ])
+
     @if ($pembayaran->isEmpty())
-        <div class="empty-state">Belum ada bukti pembayaran yang masuk.</div>
+        <div class="empty-state">
+            {{ request()->filled('search') || $status !== 'semua' ? 'Tidak ada pembayaran peserta yang cocok dengan filter.' : 'Belum ada bukti pembayaran yang masuk.' }}
+        </div>
     @else
         <p class="table-scroll-hint">Geser tabel ke samping untuk melihat seluruh kolom.</p>
         <div class="table-wrap" tabindex="0" role="region" aria-label="Daftar pembayaran, dapat digeser horizontal">
@@ -41,6 +54,9 @@
                                 @endif
                                 @if ($item->alasan_penolakan)
                                     <p class="form-error">{{ $item->alasan_penolakan }}</p>
+                                @endif
+                                @if ($item->verified_at)
+                                    <p class="muted">{{ $item->verifier?->name ?? 'Sistem' }}<br>{{ $item->verified_at->format('d-m-Y H:i') }}</p>
                                 @endif
                             </td>
                             <td>

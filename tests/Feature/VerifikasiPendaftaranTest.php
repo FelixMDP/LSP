@@ -118,3 +118,75 @@ test('peserta tidak dapat mengakses daftar atau aksi verifikasi admin', function
     $this->post(route('admin.pendaftaran.terima', $this->pendaftaran))
         ->assertForbidden();
 });
+
+test('admin dapat mencari pendaftaran berdasarkan email peserta', function () {
+    $pesertaLain = User::factory()->create([
+        'name' => 'Peserta Lain',
+        'email' => 'peserta-lain@example.test',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+    ]);
+    $pesertaLain->profilPeserta()->create([
+        'nik' => '4444444444444444',
+        'no_telepon' => '081234567891',
+        'alamat' => 'Alamat peserta lain',
+    ]);
+    $jadwalLain = JadwalVaksinasi::query()->create([
+        'tanggal' => today()->addDays(4),
+        'jam_mulai' => '08:00:00',
+        'jam_selesai' => '12:00:00',
+        'kuota' => 10,
+    ]);
+    $jadwalLain->pendaftaran()->create([
+        'user_id' => $pesertaLain->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_PENDING,
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pendaftaran.index', ['search' => $this->peserta->email]))
+        ->assertOk()
+        ->assertSee($this->peserta->name)
+        ->assertSee('value="'.$this->peserta->email.'"', false)
+        ->assertDontSee($pesertaLain->email);
+});
+
+test('admin dapat melihat riwayat pendaftaran diterima dan ditolak melalui filter status', function () {
+    $pesertaDiterima = User::factory()->create([
+        'name' => 'Peserta Diterima',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+    ]);
+    $pendaftaranDiterima = $this->jadwal->pendaftaran()->create([
+        'user_id' => $pesertaDiterima->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITERIMA,
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+
+    $pesertaDitolak = User::factory()->create([
+        'name' => 'Peserta Ditolak',
+        'role' => 'peserta',
+        'status_akun' => 'diterima',
+    ]);
+    $this->jadwal->pendaftaran()->create([
+        'user_id' => $pesertaDitolak->id,
+        'status_pendaftaran' => PendaftaranVaksinasi::STATUS_DITOLAK,
+        'alasan_penolakan' => 'Jadwal tidak sesuai.',
+        'verified_by' => $this->admin->id,
+        'verified_at' => now(),
+    ]);
+
+    $this->actingAs($this->admin)
+        ->get(route('admin.pendaftaran.index', ['status' => 'diterima']))
+        ->assertOk()
+        ->assertSee($pesertaDiterima->name)
+        ->assertSee($this->admin->name)
+        ->assertDontSee($this->peserta->name)
+        ->assertDontSee($pesertaDitolak->name);
+
+    $this->get(route('admin.pendaftaran.index', ['status' => 'semua']))
+        ->assertOk()
+        ->assertSee($pendaftaranDiterima->status_pendaftaran)
+        ->assertSee($pesertaDitolak->name)
+        ->assertSee('Jadwal tidak sesuai.');
+});

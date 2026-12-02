@@ -12,15 +12,23 @@
     </div>
 
     @forelse ($pengumuman as $item)
-        <a
-            class="content-card announcement-card-link"
-            href="{{ route('peserta.pengumuman.show', $item) }}"
-            aria-label="Buka pengumuman: {{ $item->judul }}"
-        >
-            <span class="eyebrow">{{ $item->created_at->format('d-m-Y H:i') }} · {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
-            <span class="announcement-card-link__title">{{ $item->judul }}</span>
-            <span class="announcement-list-preview">{{ \Illuminate\Support\Str::limit($item->isi, 220) }}</span>
-        </a>
+        <article class="content-card announcement-card">
+            <a
+                class="announcement-card__link"
+                href="{{ route('peserta.pengumuman.show', $item) }}"
+                aria-label="Buka pengumuman: {{ $item->judul }}"
+            ></a>
+            <div class="announcement-card__content">
+                <span class="eyebrow">{{ $item->created_at->format('d-m-Y H:i') }} · {{ $item->admin?->name ?? 'Tim vaksinasi' }}</span>
+                <h2 class="announcement-card__title">{{ $item->judul }}</h2>
+                <p class="announcement-list-preview">{{ \Illuminate\Support\Str::limit($item->isi, 220) }}</p>
+            </div>
+            @if ($item->media_path && $item->media_mime_type)
+                <div class="announcement-card__media">
+                    @include('partials.pengumuman-media', ['item' => $item])
+                </div>
+            @endif
+        </article>
     @empty
         <div class="empty-state">Belum ada pengumuman saat ini.</div>
     @endforelse

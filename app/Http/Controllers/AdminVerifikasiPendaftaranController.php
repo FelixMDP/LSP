@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\PendaftaranVaksinasi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -10,16 +11,41 @@ use Illuminate\View\View;
 
 class AdminVerifikasiPendaftaranController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
-        $pendaftaran = PendaftaranVaksinasi::query()
-            ->with(['user.profilPeserta', 'jadwal'])
-            ->where('status_pendaftaran', PendaftaranVaksinasi::STATUS_PENDING)
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,diterima,ditolak,kedaluwarsa,semua'],
+        ]);
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? 'pending';
+
+        $query = PendaftaranVaksinasi::query()
+            ->with(['user.profilPeserta', 'jadwal', 'verifier']);
+
+        if ($status !== 'semua') {
+            $query->where('status_pendaftaran', $status);
+        }
+
+        if ($search !== '') {
+            $query->whereHas('user', function (Builder $userQuery) use ($search): void {
+                $userQuery
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('profilPeserta', function (Builder $profileQuery) use ($search): void {
+                        $profileQuery
+                            ->where('nik', 'like', "%{$search}%")
+                            ->orWhere('no_telepon', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $pendaftaran = $query
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('admin.pendaftaran.index', compact('pendaftaran'));
+        return view('admin.pendaftaran.index', compact('pendaftaran', 'status'));
     }
 
     public function show(PendaftaranVaksinasi $pendaftaran): View

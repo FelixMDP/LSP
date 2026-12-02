@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Pembayaran;
 use App\Models\PendaftaranVaksinasi;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -13,21 +14,47 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class AdminPembayaranController extends Controller
 {
-    public function index(): View
+    public function index(Request $request): View
     {
         PendaftaranVaksinasi::expireRejectedPaymentRegistrations();
 
-        $pembayaran = Pembayaran::query()
+        $validated = $request->validate([
+            'search' => ['nullable', 'string', 'max:100'],
+            'status' => ['nullable', 'in:pending,diterima,ditolak,semua'],
+        ]);
+        $search = trim($validated['search'] ?? '');
+        $status = $validated['status'] ?? 'semua';
+
+        $query = Pembayaran::query()
             ->with([
                 'pendaftaran.user.profilPeserta',
                 'pendaftaran.jadwal',
                 'verifier',
-            ])
+            ]);
+
+        if ($status !== 'semua') {
+            $query->where('status_pembayaran', $status);
+        }
+
+        if ($search !== '') {
+            $query->whereHas('pendaftaran.user', function (Builder $userQuery) use ($search): void {
+                $userQuery
+                    ->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhereHas('profilPeserta', function (Builder $profileQuery) use ($search): void {
+                        $profileQuery
+                            ->where('nik', 'like', "%{$search}%")
+                            ->orWhere('no_telepon', 'like', "%{$search}%");
+                    });
+            });
+        }
+
+        $pembayaran = $query
             ->latest()
             ->paginate(10)
             ->withQueryString();
 
-        return view('admin.pembayaran.index', compact('pembayaran'));
+        return view('admin.pembayaran.index', compact('pembayaran', 'status'));
     }
 
     public function bukti(Pembayaran $pembayaran): StreamedResponse
